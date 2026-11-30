@@ -9,9 +9,9 @@ MAX_LINES=400
 # Extended regular expressions over tracked paths (generated files such as bootstrap/cache are untracked and never read). Empty means
 # "no such files": the row counts 0. SOURCE_FILES covers the folders of SOURCE_PATHS in the ratchet script: change both together.
 SOURCE_FILES='^(app|bootstrap|config|database|routes|lang)/.*\.php$'
-FRONTEND_FILES=''
+FRONTEND_FILES='^resources/js/.*\.(ts|tsx)$'
 TEST_FILES='^tests/.*\.php$'
-SIZE_EXEMPT=''
+SIZE_EXEMPT='^resources/js/types/generated\.ts$'
 # A line that declares a concrete class that is open for extension (indented, or after an attribute on the same line, too). An
 # abstract class is not counted: it is a parent by design. A concrete class that another class extends is counted like any other
 # open class: it becomes abstract, or its children are folded into it. Empty OPEN_CLASS: the row counts 0. Leave it empty only
@@ -32,9 +32,9 @@ NOT_A_CLASS='^[[:space:]]*(#\[[^]]*\][[:space:]]*)*(abstract[[:space:]]+(readonl
 TEST_NAME_SUFFIX="Test"
 # Logic is every TypeScript file that is not a component (.tsx) and not a test (FRONTEND_NOT_COUNTED), in any folder, plus a hook
 # written in a .tsx file (use-*.tsx). A project narrows it to folders only with a decision row in the plan.
-FRONTEND_LOGIC=''
-FRONTEND_COMPONENTS=''
-FRONTEND_NOT_COUNTED=''
+FRONTEND_LOGIC='^resources/js/(.*/)?(hooks|lib|utils)/[^/]+\.tsx?$'
+FRONTEND_COMPONENTS='^resources/js/(components|layouts)/(.*/)?[^/]+\.tsx$'
+FRONTEND_NOT_COUNTED='^resources/js/components/ui/|\.test\.tsx?$'
 FRONTEND_TEST_INFIX="test"
 # Git pathspecs, split on spaces. Decision records and the archive are history: exempt by category.
 DOCS_PATHS="docs :(exclude)docs/decisions :(exclude)docs/archive"
@@ -44,7 +44,7 @@ DOCS_MAX_AGE_DAYS=180
 SHRINK_ONLY="comments test-doubles event-fake-all cap-dependencies-abandoned cap-ci-duration-minutes"
 # What the min row analyser-switches must reach: the number of switches the catalog names, added up over the configs that hold
 # them (the example: 7 in phpstan.neon and 11 in tsconfig.json). --final fails the row below this number, and without a number.
-ANALYSER_SWITCHES_TARGET=7
+ANALYSER_SWITCHES_TARGET=18
 # What the other min rows must reach, as "<row>:<number>" split on spaces. --final fails a row below its number, and a name here
 # that has no ratchet row. The numbers are the kit's: coverage of the backend and of the frontend logic at 95, every set of
 # REFACTOR_SETS (18), every rule of FORMATTER_RULES (21), the advisory-blocking package (1). A project without the subject of a

@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [gate, static, guards, repo]
+        part: [gate, static, guards, repo, frontend]
     env:
       DB_HOST: 127.0.0.1
       CHECK_BASE: ${{ github.base_ref }}
@@ -70,6 +70,17 @@ jobs:
       - name: Install from the lock file
         timeout-minutes: 10
         run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Set up Node
+        if: matrix.part == 'frontend'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        timeout-minutes: 5
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Install the frontend from the lock file
+        if: matrix.part == 'frontend'
+        timeout-minutes: 5
+        run: npm ci --no-audit --no-fund
       - name: Install gitleaks
         if: matrix.part == 'repo'
         timeout-minutes: 5
@@ -105,7 +116,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [gate, static, guards, repo]
+        part: [gate, static, guards, repo, frontend]
     env:
       DB_HOST: 127.0.0.1
     services:
@@ -147,6 +158,17 @@ jobs:
       - name: Install from the lock file
         timeout-minutes: 10
         run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Set up Node
+        if: matrix.part == 'frontend'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        timeout-minutes: 5
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Install the frontend from the lock file
+        if: matrix.part == 'frontend'
+        timeout-minutes: 5
+        run: npm ci --no-audit --no-fund
       - name: Run one part of the checks on the deploying branch
         timeout-minutes: 25
         run: bash scripts/checks.sh --main --part ${{ matrix.part }}
@@ -205,6 +227,29 @@ jobs:
         timeout-minutes: 20
         run: bash scripts/mutation.sh --changed
 
+  frontend-tests:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the merge of the pull request, with full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          fetch-depth: 0
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        timeout-minutes: 5
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Install the frontend from the lock file
+        timeout-minutes: 5
+        run: npm ci --no-audit --no-fund
+      - name: Run the tests with coverage held at 100 percent
+        timeout-minutes: 10
+        run: npm test
+
   smoke:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
@@ -262,6 +307,18 @@ jobs:
       - name: Install the production dependencies from the lock file
         timeout-minutes: 10
         run: composer install --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        timeout-minutes: 5
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Install the frontend from the lock file
+        timeout-minutes: 5
+        run: npm ci --no-audit --no-fund
+      - name: Build the frontend
+        timeout-minutes: 5
+        run: npm run build
       - name: Boot the stack with seeded data and the production drivers
         timeout-minutes: 5
         run: |
@@ -277,11 +334,10 @@ jobs:
         timeout-minutes: 2
         run: |
           php artisan about --json | jq -e '.drivers.cache == "database" and .drivers.queue == "database" and .drivers.database == "pgsql" and .drivers.session == "database"'
-      - name: Smoke, a page answers with its body
+      - name: Smoke, a page answers with its Inertia page object
         timeout-minutes: 2
         run: |
-          body="$(curl -sS --fail-with-body "$SMOKE_BASE_URL/en/about")"
-          echo "$body" | jq -e 'type == "object" and (.title | type == "string") and (.title | length > 0)'
+          curl -sS --fail-with-body "$SMOKE_BASE_URL/en/about" | sed -n 's/.*<script data-page="app" type="application\/json">\(.*\)<\/script>.*/\1/p' | jq -e '.component == "page/show" and (.props.title | length > 0) and (.props.translations | length > 0)'
       - name: Smoke, the API refuses a request with no token
         timeout-minutes: 2
         run: |
@@ -354,6 +410,15 @@ jobs:
       - name: Install from the lock file
         timeout-minutes: 10
         run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        timeout-minutes: 5
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Install the frontend from the lock file
+        timeout-minutes: 5
+        run: npm ci --no-audit --no-fund
       - name: Run the full dashboard
         timeout-minutes: 15
         run: bash scripts/checks.sh --scheduled

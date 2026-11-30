@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Http\Controllers\Web\Page\ShowController;
 use App\Modules\Localization\Data\PageData;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -15,6 +14,7 @@ use Tests\Support\Architecture\BareDataReturnGuard;
 use Tests\Support\Architecture\JsonEndpointGuard;
 use Tests\Support\Architecture\PhpFileInspector;
 use Tests\Support\SourceSandbox;
+use Tests\Support\Unit\ArchJsonEndpointsBareDataController;
 
 uses()->group('arch');
 
@@ -118,7 +118,7 @@ it('calls a bare Data object, or a union that holds a collection, bare, and a Js
 
 it('names the file and the controller of a route that writes a bare Data object, under a dot directory', function (): void {
     $root = SourceSandbox::create(['routes/api.php' => '<?php
-Route::post(\'a\', ' . ShowController::class . '::class);
+Route::post(\'a\', ' . ArchJsonEndpointsBareDataController::class . '::class);
 Route::post(\'b\', ' . RedirectController::class . '::class);
 '], prefix: '.checkout-');
 
@@ -129,7 +129,7 @@ Route::post(\'b\', ' . RedirectController::class . '::class);
     }
 
     expect($violations)->toHaveCount(1)
-        ->and($violations[0])->toStartWith('routes/api.php: line 2: App\\Http\\Controllers\\Web\\Page\\ShowController returns a bare Data object from a route that writes');
+        ->and($violations[0])->toStartWith('routes/api.php: line 2: Tests\\Support\\Unit\\ArchJsonEndpointsBareDataController returns a bare Data object from a route that writes');
 });
 
 it('passes a folder whose routes only read, and fails a folder with no route file, because it has read nothing', function (): void {

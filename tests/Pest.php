@@ -17,6 +17,7 @@ pest()
         Process::preventStrayProcesses();
         Process::fake([]);
         Sleep::fake();
+        $this->withoutVite();
         $this->freezeTime();
         Str::createUuidsNormally();
         Str::createRandomStringsNormally();

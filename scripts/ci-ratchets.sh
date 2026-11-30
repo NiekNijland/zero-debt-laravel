@@ -8,13 +8,13 @@ SOURCE_PATHS="app,bootstrap,config,database,routes,lang"
 TEST_PATHS="tests"
 # The test folders whose tests are written in the backend's test framework: the row test-skip counts there.
 TEST_SKIP_PATHS="tests"
-FRONTEND_PATHS=""
+FRONTEND_PATHS="resources/js,vite.config.ts,vitest.config.ts,vitest.setup.ts"
 # Codemods live in tools/codemods and project scripts written in a source language (scripts/<name>.mjs) are named here: no row counts them.
-UNCOUNTED_PATHS="public,rector.php,composer-unused.php?"
+UNCOUNTED_PATHS="public,rector.php,composer-unused.php?,tools/eslint,eslint.config.js,resources/views"
 SOURCE_EXTENSIONS="php,js,jsx,mjs,cjs,ts,tsx,mts,cts,vue"
 ANALYSER_CONFIGS="phpstan.neon,phpstan-tests.neon"
 ANALYSER_BASELINE="phpstan-baseline.neon?"
-TYPE_CHECKER_CONFIGS=""
+TYPE_CHECKER_CONFIGS="tsconfig.json"
 # One extended regular expression that matches a strictness switch that is on, in the analyser and type-checker configs.
 # The row analyser-switches counts the matches and only goes up. No double quote in the value. The last two alternatives are
 # the analyser's bleeding-edge include and the include of the date library's extension. Each alternative starts at the line start,
@@ -35,13 +35,13 @@ FORMATTER_RULES="[^a-z_](strict_comparison|final_class|final_internal_class|fina
 AUDIT_MANIFEST="composer.json"
 # The time-boxed audit exceptions that audit-gate.sh reads (one entry per line, at most 7 days each).
 AUDIT_EXCEPTIONS="scripts/audit-exceptions.json"
-LINT_CONFIG=""
+LINT_CONFIG="eslint.config.js"
 LINT_BASELINE=""
 # The folder with the keyed baselines that keyed-baseline.sh writes, one file per check.
 KEYED_BASELINES="baselines?"
 CI_FILES=".github/workflows?,.gitlab-ci.yml?,bitbucket-pipelines.yml?,scripts"
 # The values that other scripts read too (the caps file, the base branch, the remote) are in kit-config.sh, next to this script.
-GUARDED_FILES=".gitattributes,CODEOWNERS?,.github/CODEOWNERS,docs/CODEOWNERS?,.gitlab/CODEOWNERS?,scripts/kit-config.sh?,scripts/debt-dashboard.sh?,scripts/ci-commit-messages.sh?,scripts/ci-parallel.sh?,scripts/keyed-baseline.sh?,scripts/audit-gate.sh?,scripts/mutation.sh?,scripts/checks.sh?,bitbucket-pipelines.yml?,.github/workflows?,.gitlab-ci.yml?"
+GUARDED_FILES=".gitattributes,eslint.config.js?,vitest.config.ts?,vite.config.ts?,tsconfig.json?,.node-version?,CODEOWNERS?,.github/CODEOWNERS,docs/CODEOWNERS?,.gitlab/CODEOWNERS?,scripts/kit-config.sh?,scripts/debt-dashboard.sh?,scripts/ci-commit-messages.sh?,scripts/ci-parallel.sh?,scripts/keyed-baseline.sh?,scripts/audit-gate.sh?,scripts/mutation.sh?,scripts/checks.sh?,bitbucket-pipelines.yml?,.github/workflows?,.gitlab-ci.yml?"
 # The rows that never go below 0 but still take an override at 0 (a reason that is itself a decision: a justified comment, a pinned
 # major, an abandoned package with no replacement, a dated advisory exception whose commit names the advisory, and the first measurement
 # of a cap that a host measures, such as cap-ci-duration-minutes, which the project adds here with that row: the commit that raises

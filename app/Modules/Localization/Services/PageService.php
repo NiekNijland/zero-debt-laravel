@@ -45,6 +45,12 @@ final readonly class PageService
 
     public function data(Page $page, Locale $locale): PageData
     {
-        return new PageData($page, $locale, $this->slug($page, $locale), $this->title($page, $locale));
+        $urls = [];
+
+        foreach (Locale::cases() as $other) {
+            $urls[$other->value] = route('pages.show', ['locale' => $other->value, 'slug' => $this->slug($page, $other)], absolute: false);
+        }
+
+        return new PageData($page, $locale, $this->slug($page, $locale), $this->title($page, $locale), $urls);
     }
 }

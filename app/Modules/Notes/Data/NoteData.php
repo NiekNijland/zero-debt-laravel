@@ -10,8 +10,10 @@ use Carbon\CarbonImmutable;
 use Spatie\LaravelData\Attributes\MapOutputName;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Mappers\SnakeCaseMapper;
+use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
 #[MapOutputName(SnakeCaseMapper::class)]
+#[TypeScript]
 final class NoteData extends Data
 {
     public function __construct(

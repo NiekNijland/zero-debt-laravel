@@ -6,9 +6,9 @@ The pipeline is one file, `bitbucket-pipelines.yml`. A developer runs the same c
 
 | Run | When | What |
 | --- | --- | --- |
-| checks | every pull request | `bash scripts/checks.sh --part <name>`, one step per part of the checks script (`gate`, `static`, `guards`, `repo`) in a `parallel` block |
+| checks | every pull request | `bash scripts/checks.sh --part <name>`, one step per part of the checks script (`gate`, `static`, `guards`, `repo`, `frontend`) in a `parallel` block |
 | checks on the main branch | every push to the main branch | the same parts with `--main`, which has no base to compare with |
-| tests | every pull request and every push to the main branch | `composer test:unit`: Pest in parallel with pcov coverage held at the committed floor |
+| tests | every pull request and every push to the main branch | `composer test:unit`: Pest in parallel with pcov coverage held at the committed floor; the job `frontend-tests` runs `npm test`: Vitest with coverage thresholds of 100 |
 | mutation | every pull request | `bash scripts/mutation.sh --changed`: the mutation tests on the files the pull request changes |
 | smoke | every pull request and every push to the main branch | a stack booted with seeded data and the production drivers, then the checks of the smoke paragraph below |
 | scheduled | the schedule of the custom pipeline `scheduled`, once a day | `bash scripts/checks.sh --scheduled`, the full dashboard with its online rows, and the whole-tree mutation run |
@@ -23,7 +23,7 @@ The pull request pipeline has no `condition` filter: a pull request that only ed
 - **Time limits.** Every step has an integer `max-time` in minutes.
 - **Full history.** `clone: depth: full`, because the checks script fetches the base. A pull request pipeline merges the destination branch into the checkout first, so `HEAD` is that merge and `BITBUCKET_COMMIT` is not: the checks read `HEAD`, and `CHECK_HEAD` is never set.
 - **Read only.** No step commits, adds or pushes. `CHECK_BASE` is `BITBUCKET_PR_DESTINATION_BRANCH`.
-- **Lock file.** Every install is `composer install` from the lock file; `composer update` and `composer require` never run in a check.
+- **Lock file.** Every install is `composer install` or `npm ci` from the lock file; `composer update`, `composer require` and `npm install` never run in a check. Node is one release, downloaded by checksum, the same as `.node-version`.
 - **The database.** A service of a step is reached at `127.0.0.1`. Bitbucket has no health check for a service, so the first line of a step that has the database waits for port 5432. The smoke step sets the production drivers: database cache, database queue and the `pgsql` connection.
 - **Mutation.** The mutation step runs `bash scripts/mutation.sh --changed` on a pull request; the scheduled step runs `bash scripts/mutation.sh` over the whole tree.
 - **One suite per trigger.** A suite runs once per trigger: no two steps run `composer test:unit` on the same event.
@@ -54,8 +54,8 @@ These settings live on the host and are the owner's to set and to read back:
 
 ## Smoke
 
-The smoke job migrates and seeds a PostgreSQL 17 database, starts the built-in PHP server with the production drivers in its environment and checks five things: the application reports the cache, queue, session and database drivers of production; a page answers with its body; the API refuses a request without a token with the translated message; the rate limit header is present; the demo user signs in with a token, writes a note and reads it back. The production seed creates the permissions and no user, because `DemoUserSeeder` refuses to run in production; the job runs that one seeder with `APP_ENV=local` and issues the token with `php artisan notes:issue-token`, so no password or token is stored in the repository.
+The smoke job migrates and seeds a PostgreSQL 17 database, starts the built-in PHP server with the production drivers in its environment and checks five things: the application reports the cache, queue, session and database drivers of production; a page answers with its Inertia page object; the API refuses a request without a token with the translated message; the rate limit header is present; the demo user signs in with a token, writes a note and reads it back. The production seed creates the permissions and no user, because `DemoUserSeeder` refuses to run in production; the job runs that one seeder with `APP_ENV=local` and issues the token with `php artisan notes:issue-token`, so no password or token is stored in the repository.
 
 ## Not applicable here
 
-The starter has no frontend, so two points of the kit's contract have no subject: the type-aware lint cache and a browser in the smoke run. The `frontend-tests` job of the kit's skeleton is left out. The pipeline has no job that syncs the kit pin: `docs/kit-sync.md` says how to bump it by hand.
+The smoke run is not in a browser: the one page of the starter is checked through the Inertia page object that the document carries, so the browser group of the kit's contract has no subject yet. A flow that needs a browser adds one to the smoke run. The pipeline has no job that syncs the kit pin: `docs/kit-sync.md` says how to bump it by hand.

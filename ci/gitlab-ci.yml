@@ -42,6 +42,13 @@ cache:
   - echo "59b2c50e10cafa0d8efc19ede9a326d782f096c674a26baf98cf042ce23de890  /usr/local/bin/composer" | sha256sum -c -
   - chmod 0755 /usr/local/bin/composer
 
+.node-setup: &node-setup
+  - curl -sSfL -o node.tgz "https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-x64.tar.gz"
+  - echo "c54118104acc524633b5abe106bbf44a53126ec8b4e5fa105cb92b5d7de8a1a1  node.tgz" | sha256sum -c -
+  - tar -xzf node.tgz -C /usr/local --strip-components=1 --no-same-owner
+  - rm node.tgz
+  - npm ci --no-audit --no-fund
+
 .gitleaks-setup: &gitleaks-setup
   - curl -sSfL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz"
   - echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tgz" | sha256sum -c -
@@ -59,7 +66,7 @@ checks:
   timeout: 30 minutes
   parallel:
     matrix:
-      - PART: [gate, static, guards, repo]
+      - PART: [gate, static, guards, repo, frontend]
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   variables:
@@ -74,6 +81,7 @@ checks:
     - *php-setup
     - composer install --no-interaction --no-progress --prefer-dist
     - *gitleaks-setup
+    - *node-setup
     - bash scripts/checks.sh --part $PART
 
 checks-main:
@@ -81,7 +89,7 @@ checks-main:
   timeout: 30 minutes
   parallel:
     matrix:
-      - PART: [gate, static, guards, repo]
+      - PART: [gate, static, guards, repo, frontend]
   rules:
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   variables:
@@ -93,6 +101,7 @@ checks-main:
   script:
     - *php-setup
     - composer install --no-interaction --no-progress --prefer-dist
+    - *node-setup
     - bash scripts/checks.sh --main --part $PART
 
 backend-tests:
@@ -112,6 +121,18 @@ backend-tests:
     - *php-setup
     - composer install --no-interaction --no-progress --prefer-dist
     - composer test:unit
+
+frontend-tests:
+  stage: verify
+  interruptible: true
+  timeout: 15 minutes
+  rules:
+    - if: $CI_PIPELINE_SOURCE != "schedule"
+  script:
+    - apt-get update -qq
+    - apt-get install -y -qq --no-install-recommends curl ca-certificates
+    - *node-setup
+    - npm test
 
 mutation:
   stage: verify
@@ -158,6 +179,8 @@ smoke:
   script:
     - *php-setup
     - composer install --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader
+    - *node-setup
+    - npm run build
     - export APP_KEY="$(php artisan key:generate --show)"
     - php artisan migrate --force --seed
     - APP_ENV=local php artisan db:seed --class=DemoUserSeeder --force
@@ -165,8 +188,7 @@ smoke:
     - curl -sS --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null "$SMOKE_BASE_URL/en/about"
     - php artisan about --json | jq -e '.drivers.cache == "database" and .drivers.queue == "database" and .drivers.database == "pgsql" and .drivers.session == "database"'
     - |
-      body="$(curl -sS --fail-with-body "$SMOKE_BASE_URL/en/about")"
-      echo "$body" | jq -e 'type == "object" and (.title | type == "string") and (.title | length > 0)'
+      curl -sS --fail-with-body "$SMOKE_BASE_URL/en/about" | sed -n 's/.*<script data-page="app" type="application\/json">\(.*\)<\/script>.*/\1/p' | jq -e '.component == "page/show" and (.props.title | length > 0) and (.props.translations | length > 0)'
     - |
       status="$(curl -sS -o response.json -w '%{http_code}' -H 'Accept: application/json' "$SMOKE_BASE_URL/api/v1/notes")"
       test "$status" = 401
@@ -196,5 +218,6 @@ scheduled:
   script:
     - *php-setup
     - composer install --no-interaction --no-progress --prefer-dist
+    - *node-setup
     - bash scripts/checks.sh --scheduled
     - bash scripts/mutation.sh

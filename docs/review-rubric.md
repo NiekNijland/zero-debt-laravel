@@ -30,7 +30,7 @@ Warnings
 
 Judgements (review only: no guard can decide these)
 
-17. Frontend design: a PR that adds a frontend adds its guide, its layer table and its lint rules first; the starter has none.
+17. Frontend design: state with phases is a pure reducer over a tagged union with its own test; a context is split by what changes together. A layer, hook or page that the layer table of `resources/js/AGENTS.md` does not cover adds its row in the same PR, and the layer table is held by review only.
 18. A test exercises the class it names, and the class it names is the one whose behavior it asserts.
 19. A value that depends on runtime configuration fits: the numbers of the rate limiters in `config/rate-limits.php` suit the route, the timeout of a queued class stays under its worker's timeout.
 20. A migration's `down()` really undoes its `up()`; a type change on a big table has its migration plan in the PR.
@@ -56,6 +56,9 @@ Every row of the one-pattern table in `AGENTS.md`, in the same order. A row with
 | Current time | PHPStan bans `Carbon\Carbon`, `time()` and `Date::now()` | |
 | Enum | `ArchClassShapeTest` | Whether a case value is readable where it is stored or sent (9) |
 | File size | `FileSizeTest`, `MethodSizeArchitectureTest` | How a class is split (9) |
+| Frontend page | `InertiaPageArchitectureTest`, the `frontend` part of the checks (type check, ESLint, knip) | That the page only draws what the controller sends (17) |
+| Frontend text | the translation key test over `lang/` and `resources/js`, ESLint | The wording in each language (16) |
+| Frontend types | `TypeScriptAttributeArchitectureTest`, `TypeScriptTransformerServiceProviderTest` | |
 | JSON response | `ArchJsonEndpointsTest` | The shape of the DTO (9) |
 | Layout | `ModuleLayoutArchitectureTest`, `OneModulePerDomainArchitectureTest` | |
 | Locale | the middleware tests under `tests/Feature/Http/Middleware` | |
@@ -77,7 +80,8 @@ House rules without a row:
 | Commit message starts with the ticket and a type | `scripts/ci-commit-messages.sh` | Docs-only PRs skip it; whether the type fits the change (15) |
 | Dependencies free of known advisories | `composer audit --locked --abandoned=report` through `scripts/audit-gate.sh` | An advisory with no fixed release is a dated line of `scripts/audit-exceptions.json` that expires in 7 days |
 | Drift | `scripts/debt-dashboard.sh --offline` in the checks, `--final` in the scheduled run | The rows that need a registry run in the scheduled job |
-| Formatting and manifest | `vendor/bin/pint --test`, Rector with `--dry-run`, `composer validate --strict` | |
+| Formatting and manifest | `vendor/bin/pint --test`, Rector with `--dry-run`, `composer validate --strict`, Prettier over the frontend | |
+| Frontend tests | `npm test` in the job `frontend-tests`, coverage thresholds of 100 in `vitest.config.ts`, ratchet row `frontend-test-skip` | Whether a test asserts what a person meets (18) |
 | Path in a guide | `DocumentedPathArchitectureTest`: every backticked path in a guide exists | Whether the named file still shows the rule it is the example of |
 | Rules a guide pins | `GuideRulesArchitectureTest`: a guide that loses the words of a rule fails | Whether the words say the rule (14) |
 | The pipeline | `CiContractArchitectureTest`, `CodeOwnersArchitectureTest` | That the host setting of `docs/ci.md` is on (2) |
