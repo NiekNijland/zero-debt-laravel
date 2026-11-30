@@ -135,6 +135,26 @@ pipelines:
                   rm gitleaks.tgz gitleaks
                 - bash scripts/checks.sh --part repo
           - step:
+              name: Checks frontend
+              max-time: 30
+              services:
+                - database
+              script:
+                - export CHECK_BASE="$BITBUCKET_PR_DESTINATION_BRANCH"
+                - |
+                  for i in $(seq 1 30); do (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null && break; sleep 2; done
+                  (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null
+                - |
+                  apt-get update -qq
+                  apt-get install -y -qq --no-install-recommends git curl ca-certificates
+                - |
+                  curl -sSfL -o node.tgz "https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-x64.tar.gz"
+                  echo "c54118104acc524633b5abe106bbf44a53126ec8b4e5fa105cb92b5d7de8a1a1  node.tgz" | sha256sum -c -
+                  tar -xzf node.tgz -C /usr/local --strip-components=1 --no-same-owner
+                  rm node.tgz
+                - npm ci --no-audit --no-fund
+                - bash scripts/checks.sh --part frontend
+          - step:
               name: Backend tests
               max-time: 30
               caches:
@@ -157,6 +177,20 @@ pipelines:
                   export COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_NO_INTERACTION=1 COMPOSER_CACHE_DIR="$BITBUCKET_CLONE_DIR/.composer-cache"
                 - composer install --no-interaction --no-progress --prefer-dist
                 - composer test:unit
+          - step:
+              name: Frontend tests
+              max-time: 30
+              script:
+                - |
+                  apt-get update -qq
+                  apt-get install -y -qq --no-install-recommends git curl ca-certificates
+                - |
+                  curl -sSfL -o node.tgz "https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-x64.tar.gz"
+                  echo "c54118104acc524633b5abe106bbf44a53126ec8b4e5fa105cb92b5d7de8a1a1  node.tgz" | sha256sum -c -
+                  tar -xzf node.tgz -C /usr/local --strip-components=1 --no-same-owner
+                  rm node.tgz
+                - npm ci --no-audit --no-fund
+                - npm test
           - step:
               name: Mutation tests
               max-time: 30
@@ -201,6 +235,13 @@ pipelines:
                   chmod 0755 /usr/local/bin/composer
                   export COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_NO_INTERACTION=1 COMPOSER_CACHE_DIR="$BITBUCKET_CLONE_DIR/.composer-cache"
                 - composer install --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader
+                - |
+                  curl -sSfL -o node.tgz "https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-x64.tar.gz"
+                  echo "c54118104acc524633b5abe106bbf44a53126ec8b4e5fa105cb92b5d7de8a1a1  node.tgz" | sha256sum -c -
+                  tar -xzf node.tgz -C /usr/local --strip-components=1 --no-same-owner
+                  rm node.tgz
+                - npm ci --no-audit --no-fund
+                - npm run build
                 - export APP_ENV=production APP_DEBUG=false APP_URL=http://127.0.0.1:8000 SMOKE_BASE_URL=http://127.0.0.1:8000
                 - export CACHE_STORE=database QUEUE_CONNECTION=database SESSION_DRIVER=database DB_CONNECTION=pgsql DB_HOST=127.0.0.1 DB_PORT=5432 DB_DATABASE=laravel DB_USERNAME=laravel DB_PASSWORD=secret
                 - export APP_KEY="$(php artisan key:generate --show)"
@@ -210,8 +251,7 @@ pipelines:
                 - curl -sS --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null "$SMOKE_BASE_URL/en/about"
                 - php artisan about --json | jq -e '.drivers.cache == "database" and .drivers.queue == "database" and .drivers.database == "pgsql" and .drivers.session == "database"'
                 - |
-                  body="$(curl -sS --fail-with-body "$SMOKE_BASE_URL/en/about")"
-                  echo "$body" | jq -e 'type == "object" and (.title | type == "string") and (.title | length > 0)'
+                  curl -sS --fail-with-body "$SMOKE_BASE_URL/en/about" | sed -n 's/.*<script data-page="app" type="application\/json">\(.*\)<\/script>.*/\1/p' | jq -e '.component == "page/show" and (.props.title | length > 0) and (.props.translations | length > 0)'
                 - |
                   status="$(curl -sS -o response.json -w '%{http_code}' -H 'Accept: application/json' "$SMOKE_BASE_URL/api/v1/notes")"
                   test "$status" = 401
@@ -318,6 +358,25 @@ pipelines:
                 - composer install --no-interaction --no-progress --prefer-dist
                 - bash scripts/checks.sh --main --part repo
           - step:
+              name: Checks frontend on the main branch
+              max-time: 30
+              services:
+                - database
+              script:
+                - |
+                  for i in $(seq 1 30); do (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null && break; sleep 2; done
+                  (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null
+                - |
+                  apt-get update -qq
+                  apt-get install -y -qq --no-install-recommends git curl ca-certificates
+                - |
+                  curl -sSfL -o node.tgz "https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-x64.tar.gz"
+                  echo "c54118104acc524633b5abe106bbf44a53126ec8b4e5fa105cb92b5d7de8a1a1  node.tgz" | sha256sum -c -
+                  tar -xzf node.tgz -C /usr/local --strip-components=1 --no-same-owner
+                  rm node.tgz
+                - npm ci --no-audit --no-fund
+                - bash scripts/checks.sh --main --part frontend
+          - step:
               name: Backend tests
               max-time: 30
               caches:
@@ -340,6 +399,20 @@ pipelines:
                 - composer install --no-interaction --no-progress --prefer-dist
                 - composer test:unit
           - step:
+              name: Frontend tests
+              max-time: 30
+              script:
+                - |
+                  apt-get update -qq
+                  apt-get install -y -qq --no-install-recommends git curl ca-certificates
+                - |
+                  curl -sSfL -o node.tgz "https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-x64.tar.gz"
+                  echo "c54118104acc524633b5abe106bbf44a53126ec8b4e5fa105cb92b5d7de8a1a1  node.tgz" | sha256sum -c -
+                  tar -xzf node.tgz -C /usr/local --strip-components=1 --no-same-owner
+                  rm node.tgz
+                - npm ci --no-audit --no-fund
+                - npm test
+          - step:
               name: Smoke
               max-time: 20
               caches:
@@ -360,6 +433,13 @@ pipelines:
                   chmod 0755 /usr/local/bin/composer
                   export COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_NO_INTERACTION=1 COMPOSER_CACHE_DIR="$BITBUCKET_CLONE_DIR/.composer-cache"
                 - composer install --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader
+                - |
+                  curl -sSfL -o node.tgz "https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-x64.tar.gz"
+                  echo "c54118104acc524633b5abe106bbf44a53126ec8b4e5fa105cb92b5d7de8a1a1  node.tgz" | sha256sum -c -
+                  tar -xzf node.tgz -C /usr/local --strip-components=1 --no-same-owner
+                  rm node.tgz
+                - npm ci --no-audit --no-fund
+                - npm run build
                 - export APP_ENV=production APP_DEBUG=false APP_URL=http://127.0.0.1:8000 SMOKE_BASE_URL=http://127.0.0.1:8000
                 - export CACHE_STORE=database QUEUE_CONNECTION=database SESSION_DRIVER=database DB_CONNECTION=pgsql DB_HOST=127.0.0.1 DB_PORT=5432 DB_DATABASE=laravel DB_USERNAME=laravel DB_PASSWORD=secret
                 - export APP_KEY="$(php artisan key:generate --show)"
@@ -369,8 +449,7 @@ pipelines:
                 - curl -sS --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null "$SMOKE_BASE_URL/en/about"
                 - php artisan about --json | jq -e '.drivers.cache == "database" and .drivers.queue == "database" and .drivers.database == "pgsql" and .drivers.session == "database"'
                 - |
-                  body="$(curl -sS --fail-with-body "$SMOKE_BASE_URL/en/about")"
-                  echo "$body" | jq -e 'type == "object" and (.title | type == "string") and (.title | length > 0)'
+                  curl -sS --fail-with-body "$SMOKE_BASE_URL/en/about" | sed -n 's/.*<script data-page="app" type="application\/json">\(.*\)<\/script>.*/\1/p' | jq -e '.component == "page/show" and (.props.title | length > 0) and (.props.translations | length > 0)'
                 - |
                   status="$(curl -sS -o response.json -w '%{http_code}' -H 'Accept: application/json' "$SMOKE_BASE_URL/api/v1/notes")"
                   test "$status" = 401
@@ -408,5 +487,11 @@ pipelines:
               chmod 0755 /usr/local/bin/composer
               export COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_NO_INTERACTION=1 COMPOSER_CACHE_DIR="$BITBUCKET_CLONE_DIR/.composer-cache"
             - composer install --no-interaction --no-progress --prefer-dist
+            - |
+              curl -sSfL -o node.tgz "https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-x64.tar.gz"
+              echo "c54118104acc524633b5abe106bbf44a53126ec8b4e5fa105cb92b5d7de8a1a1  node.tgz" | sha256sum -c -
+              tar -xzf node.tgz -C /usr/local --strip-components=1 --no-same-owner
+              rm node.tgz
+            - npm ci --no-audit --no-fund
             - bash scripts/checks.sh --scheduled
             - bash scripts/mutation.sh

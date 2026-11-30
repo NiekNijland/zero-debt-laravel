@@ -15,10 +15,10 @@ The rules of the two files, each pinned by the guard that reads the file:
 
 | Run | When | What |
 | --- | --- | --- |
-| checks | every pull request | `bash scripts/checks.sh --part <name>`, one step per part of the checks script (`gate`, `static`, `guards`, `repo`) as a matrix; the aggregate job `checks-result` fails unless every part passed |
+| checks | every pull request | `bash scripts/checks.sh --part <name>`, one step per part of the checks script (`gate`, `static`, `guards`, `repo`, `frontend`) as a matrix; the aggregate job `checks-result` fails unless every part passed |
 | checks on the main branch | every push to `main` | the same parts with `--main`, which has no base to compare with |
-| tests | every pull request and every push to `main` | `composer test:unit`: Pest in parallel with pcov coverage held at the committed floor; on a pull request also the mutation tests on the changed files |
-| smoke | every pull request and every push to `main` | a stack booted with seeded data and the production drivers, then five checks, the last one signed in |
+| tests | every pull request and every push to `main` | `composer test:unit`: Pest in parallel with pcov coverage held at the committed floor; on a pull request also the mutation tests on the changed files. The job `frontend-tests` runs `npm test`: Vitest with coverage thresholds of 100 |
+| smoke | every pull request and every push to `main` | the frontend built, a stack booted with seeded data and the production drivers, then five checks, the last one signed in; the page check reads the Inertia page object out of the document |
 | scheduled | once a day | `bash scripts/checks.sh --scheduled`, the full dashboard with its online rows, and the whole-tree mutation run |
 
 There are five runs, and the checks run has no path filter: a pull request that only edits a guide runs every check. No job has a manual trigger, and nothing is allowed to fail: no `continue-on-error`, no `|| true`, no job switched off.
@@ -26,12 +26,13 @@ There are five runs, and the checks run has no path filter: a pull request that 
 ## Rules of the workflow files
 
 - **One step per part.** The matrix of the checks job equals `bash scripts/checks.sh --list-parts`, and the step runs exactly `bash scripts/checks.sh --part ${{ matrix.part }}`, with no condition. A new part of the checks script is a new matrix entry.
-- **Required status checks.** The branch rule of `main` requires `checks-result`, `backend-tests` and `smoke`, never the four `checks (<part>)` names.
+- **Required status checks.** The branch rule of `main` requires `checks-result`, `backend-tests`, `frontend-tests` and `smoke`, never the four `checks (<part>)` names.
 - **Pinning.** Every `uses:` ends in a full commit sha with its release in a comment after it; the dependency bot keeps both current. The runner label is `ubuntu-24.04`, never a `latest` label. The one downloaded tool, gitleaks, is checked against a checksum. The toolchain comes from `shivammathur/setup-php`, so no job runs in a container image; a job that does names the image by digest.
 - **Time limits.** Every job has an integer `timeout-minutes`, and so does every step.
 - **Full history.** Every checkout sets `fetch-depth: 0` and none sets `persist-credentials: false`, because the checks script fetches the base with the credentials the checkout leaves.
 - **Read only.** The workflow has `contents: read` at the top, a job that needs more says so on the job, and no check job writes: nothing commits, adds or pushes. `pull_request_target` is never used. The concurrency group cancels the older run of a pull request and never a push to `main`.
-- **Lock file.** Every install is `composer install` from the lock file; `composer update` and `composer require` never run in a check.
+- **Lock file.** Every install is `composer install` or `npm ci` from the lock file; `composer update`, `composer require` and `npm install` never run in a check.
+- **Node.** `actions/setup-node` reads the one line of `.node-version`; a job that runs a Node tool has that step. The GitLab and Bitbucket forms download one Node release by checksum.
 - **The database.** The service image is `postgres:17`, the value of `DATABASE_IMAGE` in `scripts/kit-config.sh`, with a password, a health check and the published port 5432, the port of `compose.yaml` and `phpunit.xml`. The smoke job sets the production drivers: database cache, database queue and the `pgsql` connection.
 - **Mutation.** The tests job runs `bash scripts/mutation.sh --changed` on a pull request; the scheduled job runs `bash scripts/mutation.sh` over the whole tree.
 - **One suite per trigger.** A suite runs once per trigger: no two jobs or workflows run `composer test:unit` on the same event.

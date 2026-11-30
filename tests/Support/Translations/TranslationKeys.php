@@ -62,6 +62,17 @@ final class TranslationKeys
             }
         }
 
+        foreach (['resources/js'] as $folder) {
+            $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(base_path($folder), RecursiveDirectoryIterator::SKIP_DOTS));
+
+            foreach ($files as $file) {
+                if ($file instanceof SplFileInfo && in_array($file->getExtension(), ['ts', 'tsx'], true) && ! str_contains($file->getBasename(), '.test.')) {
+                    preg_match_all('/\bt\(\s*"([^"]+)"/', (string) file_get_contents($file->getPathname()), $matches);
+                    array_push($used, ...$matches[1]);
+                }
+            }
+        }
+
         return array_values(array_unique($used));
     }
 

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Http\Controllers\Web\Page\ShowController;
+use App\Http\Controllers\Api\Note\ShowController;
 use App\Modules\Localization\Data\PageData;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -129,7 +129,7 @@ Route::post(\'b\', ' . RedirectController::class . '::class);
     }
 
     expect($violations)->toHaveCount(1)
-        ->and($violations[0])->toStartWith('routes/api.php: line 2: App\\Http\\Controllers\\Web\\Page\\ShowController returns a bare Data object from a route that writes');
+        ->and($violations[0])->toStartWith('routes/api.php: line 2: App\\Http\\Controllers\\Api\\Note\\ShowController returns a bare Data object from a route that writes');
 });
 
 it('passes a folder whose routes only read, and fails a folder with no route file, because it has read nothing', function (): void {

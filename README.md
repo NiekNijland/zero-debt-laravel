@@ -44,6 +44,7 @@ The script asks for what you do not give it: the project name, the Composer vend
 cp .env.example .env
 docker compose up -d --wait
 composer install
+npm ci
 php artisan key:generate
 php artisan migrate --seed
 composer test
@@ -63,7 +64,7 @@ curl -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' http://loca
 
 Port 5432 taken? Set `DB_PORT=5433` in `.env`: `docker compose` and the application read it. The tests pin their own database settings in `phpunit.xml` and never read `.env`, so run them as `DB_PORT=5433 composer test`.
 
-Requirements: PHP 8.4 or later, Composer, Docker (or any PostgreSQL 17 server with the credentials of `compose.yaml`), `pcov` for the coverage floor, `jq`, and `gitleaks` for the secret scan of the checks.
+Requirements: PHP 8.4 or later, Composer, Node (the version in `.node-version`) with npm, Docker (or any PostgreSQL 17 server with the credentials of `compose.yaml`), `pcov` for the coverage floor, `jq`, and `gitleaks` for the secret scan of the checks.
 
 | Command | What it does |
 | --- | --- |
@@ -73,12 +74,18 @@ Requirements: PHP 8.4 or later, Composer, Docker (or any PostgreSQL 17 server wi
 | `composer test:type-coverage` | Pest type coverage at 100 |
 | `composer test:lint` | Pint and Rector, check only |
 | `composer lint` | Rector and Pint, rewriting the tree |
+| `npm run dev`, `npm run build` | Vite for development, and the production build the smoke run needs |
+| `npm test` | Vitest with coverage thresholds of 100 |
+| `bash scripts/checks.sh --part frontend` | type check, ESLint, Prettier and knip |
+| `php artisan typescript:transform` | writes `resources/js/types/generated.ts` from the Data classes and enums |
 | `bash scripts/debt-dashboard.sh --final` | every counter against its goal |
 | `bash scripts/ci-ratchets.sh --head` | every ratchet row as it stands |
 
 ## What is inside
 
 **The application.** `app/Modules/Notes` (actions, DTOs, enums, a service) and `app/Modules/Localization` (locale and pages), with a flat framework layer: single-action controllers under `app/Http/Controllers/Api/Note`, form requests, a policy, middleware and two providers. The JSON API sits under `/api/v1` behind Sanctum tokens, with permissions from spatie/laravel-permission, DTOs from spatie/laravel-data, `can:` and `throttle:<limiter>` on every route, and localized pages at `/{locale}/{slug}`.
+
+**The frontend.** Inertia 3 with React 19 and TypeScript, built by Vite 8. The types come from the backend through spatie/laravel-typescript-transformer (`#[TypeScript]` on a Data class, one generated file that a test keeps current). The checks run `tsc` with every strict flag of the kit, ESLint with named rule groups and `--max-warnings 0`, Prettier and knip with no ignore list, and Vitest holds coverage at 100. `resources/js/AGENTS.md` has the layers and the one way per task.
 
 **The tools at their strictest.** PHPStan at level 10 with bleeding edge, Larastan, strict rules, disallowed calls, a dead-code detector and 100% type coverage; Rector with 18 sets and no skip; Pint with the 21 strictness rules; `roave/security-advisories`; Pest 5 with a hermetic base set-up, line coverage held at a committed floor and a mutation floor.
 
@@ -103,6 +110,7 @@ Requirements: PHP 8.4 or later, Composer, Docker (or any PostgreSQL 17 server wi
 ```text
 app/Modules/<Domain>/{Actions,Data,Enums,Services,...}   domain code, one module per domain
 app/Http, app/Models, app/Policies, app/Providers        the flat framework layer
+resources/js                                             the Inertia and React frontend, with its own AGENTS.md
 tests/Unit, tests/Feature                                tests that mirror the folders they cover
 tests/Support/Architecture                               the detector classes of the guards
 scripts/                                                 the kit's scripts with this project's config
@@ -117,7 +125,7 @@ The scripts under `scripts/` are copies of the kit with this project's config bl
 
 ## Limits
 
-- No frontend: no Blade views, no Inertia, no Livewire. The `FRONTEND_*` settings of the kit's scripts are empty and the frontend rows count nothing.
+- The frontend is one Inertia page with a locale switcher: no forms, no writes from the browser, no HTTP hook, no flash messages, no Livewire. The guards for those rows of the kit's catalog (`catalog/frontend-react.md`) are not in the starter.
 - No multi-tenancy, no queue jobs, events, mail or notifications, so the register of stored class names has no subject.
 - No login route: a token is issued with `php artisan notes:issue-token <email>`, and the demo user exists outside production only.
 - `model-strictness-violations` has no list to count in a new project. `ci-duration-minutes` reads `UNKNOWN` online for a repository that is not hosted on GitHub or has no successful push run of `main` yet, and its cap is a decision row (`docs/decisions/0001-one-backend-pattern.md`).

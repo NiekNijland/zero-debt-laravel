@@ -55,6 +55,7 @@ Nothing sits in a module root. Controllers, requests, middleware, models, polici
 - **Validation** a form request with array rules and `$request->validated()`; never inline. Copy `app/Http/Requests/Api/Note/StoreRequest.php`.
 - **Authorization** on the route: `can:` with a case of the permission enum for a check on a permission, `can:<ability>,<parameter>` for a check on a record through its policy. Never role names, `abort(403)` or `Gate::` in a controller. Copy `routes/api.php` and `app/Policies/NotePolicy.php`.
 - **Rate limit** every route carries `throttle:<name>` with a limiter registered in `app/Providers/RateLimitServiceProvider.php`; the numbers are in `config/rate-limits.php`.
+- **Page response** a web controller returns `Inertia::render('<folder>/<page>', <Name>Data)`; the Data class carries `#[TypeScript]`. Copy `app/Http/Controllers/Web/Page/ShowController.php`.
 - **JSON response** a DTO or a DTO collection; never `response()->json()` or an API Resource. Copy `app/Modules/Notes/Data/NoteData.php`.
 - **Config** read through the typed accessors of the config facade (`Config::string()`, `Config::integer()`); `env()` only in `config/` and always cast.
 - **Strictness** the model, URL, date, password and destructive-command switches are calls in `boot()` of `app/Providers/AppServiceProvider.php` and nowhere else; the config test asserts each.

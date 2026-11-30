@@ -6,7 +6,9 @@ namespace App\Modules\Notes\Data;
 
 use App\Modules\Notes\Enums\NoteStatus;
 use Spatie\LaravelData\Data;
+use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
+#[TypeScript]
 final class NoteInputData extends Data
 {
     public function __construct(

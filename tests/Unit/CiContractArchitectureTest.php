@@ -190,7 +190,7 @@ it('keeps the pipeline, the checks script and the task runner as the contract sa
 
     expect($base)->not->toBe('')
         ->and($image)->toStartWith('postgres:')
-        ->and(Narrow::strings(explode("\n", mb_trim($parts->getOutput()))))->toBe(['gate', 'static', 'guards', 'repo'])
+        ->and(Narrow::strings(explode("\n", mb_trim($parts->getOutput()))))->toBe(['gate', 'static', 'guards', 'repo', 'frontend'])
         ->and(new CiSafetyGuard($base, zeroWarnings: '')->inChecks($checks, $config))->toBe([])
         ->and($groupGuard($root . '/tests/Unit', [])->violations($checks))->toBe([])
         ->and($analyserGuard($folders, $includes)->violations([$root . '/phpstan.neon', $root . '/phpstan-tests.neon']))->toBe([])

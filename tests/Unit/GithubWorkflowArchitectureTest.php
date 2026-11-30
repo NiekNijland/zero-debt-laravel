@@ -216,7 +216,7 @@ it('keeps the workflow directory of the repository within the contract', functio
     $root = dirname(__DIR__, 2);
     $composer = Narrow::map(json_decode((string) file_get_contents($root . '/composer.json'), true, flags: JSON_THROW_ON_ERROR));
     $image = preg_match('/^DATABASE_IMAGE="([^"]+)"/m', (string) file_get_contents($root . '/scripts/kit-config.sh'), $match) === 1 ? $match[1] : '';
-    $guard = new GithubWorkflowGuard($root . '/.github/workflows', $root . '/scripts/checks.sh', 'kit-checks.yml', ['main'], 'composer test:unit', $image, frontend: false, backendTestScript: implode("\n", Narrow::strings(Narrow::map($composer['scripts'] ?? null)['test:unit'] ?? null)), auxiliaryWorkflows: ['kit-canary.yml', 'kit-sync.yml' => ['KIT_SYNC_TOKEN']]);
+    $guard = new GithubWorkflowGuard($root . '/.github/workflows', $root . '/scripts/checks.sh', 'kit-checks.yml', ['main'], 'composer test:unit', $image, frontend: true, backendTestScript: implode("\n", Narrow::strings(Narrow::map($composer['scripts'] ?? null)['test:unit'] ?? null)), auxiliaryWorkflows: ['kit-canary.yml', 'kit-sync.yml' => ['KIT_SYNC_TOKEN']]);
 
     expect($image)->toStartWith('postgres:')
         ->and($guard->violations())->toBe([]);

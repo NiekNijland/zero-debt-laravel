@@ -33,6 +33,7 @@ PARTS=(
     "static::Format|Refactor|Analyser|Type coverage|Lint|Manifest|Manifest floor|Unused packages"
     "guards::Guard tests"
     "repo::Audit|Commit messages|Secret scan"
+    "frontend::Typecheck|Eslint|Formatting|Unused code"
 )
 # The base branch, the remote and the host's variables are in kit-config.sh, next to this script.
 # <<< config
@@ -248,6 +249,10 @@ TASKS=(
     "Manifest floor::composer bump --dry-run --no-interaction"
     "Unused packages::vendor/bin/composer-unused --no-progress"
     "Guard tests::php -d memory_limit=-1 vendor/bin/pest --group=arch"
+    "Typecheck::npm run --silent typecheck"
+    "Eslint::npm run --silent lint"
+    "Formatting::npm run --silent format"
+    "Unused code::npm run --silent unused"
 )
 if [ "$RUN" = "--main" ]; then
     # A deploying branch audits production dependencies only: an advisory in a development tool with no fix must not stop a hotfix.

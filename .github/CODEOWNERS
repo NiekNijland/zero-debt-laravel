@@ -7,6 +7,8 @@
 /tests/Unit/*ArchitectureTest.php @NiekNijland
 /.git-blame-ignore-revs @NiekNijland
 /renovate.json @NiekNijland
+/eslint.config.js @NiekNijland
+/tools/eslint/ @NiekNijland
 /.zero-debt-kit-version @NiekNijland
 /tools/codemods/ @NiekNijland
 /.github/CODEOWNERS @NiekNijland

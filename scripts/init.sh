@@ -290,6 +290,7 @@ if [ "$DRY" -eq 0 ]; then
 fi
 place DatabaseSeeder.php.stub database/seeders/DatabaseSeeder.php "no permission to sync, no demo user"
 place DatabaseSeederTest.php.stub tests/Feature/Database/Seeders/DatabaseSeederTest.php "the seeder seeds nothing"
+rewrite_demo resources/js/types/generated.ts "no types of the notes module" awk '/^export (type|enum) Note[A-Za-z]* / { skip = 1 } !skip { print } skip && /^[}]/ { skip = 0 }'
 rewrite_demo routes/api.php "no route" printf '<?php\n\ndeclare(strict_types=1);\n'
 rewrite_demo bootstrap/app.php "no command folder of the module" sed -E '/app\/Modules\/Notes\/Commands/d'
 rewrite_demo .github/workflows/kit-checks.yml "the smoke steps of the notes API and the demo seeder" without_demo_smoke_steps

@@ -1,6 +1,6 @@
 # Agent guidance
 
-This guide covers the starter itself: a JSON API for notes with localized pages, built at the end state of the zero-debt kit. The domain is small on purpose; the rules and the guards are the point. Replace the notes module with the product, keep the rules.
+This guide covers the starter itself: a JSON API for notes with localized pages rendered by an Inertia and React frontend, built at the end state of the zero-debt kit. The domain is small on purpose; the rules and the guards are the point. Replace the notes module with the product, keep the rules.
 
 ## Glossary
 
@@ -11,6 +11,7 @@ This guide covers the starter itself: a JSON API for notes with localized pages,
 | locale | `App\Modules\Localization\Enums\Locale`; the URL carries it for pages, a header for the API |
 | permission | a case of `App\Modules\Notes\Enums\NotePermission`, stored by spatie/laravel-permission |
 | token | a Sanctum personal access token; the API principal |
+| page component | a file under `resources/js/pages`, rendered by `Inertia::render` with the same path as its name |
 | limiter | a named rate limiter of `app/Providers/RateLimitServiceProvider.php`, used as `throttle:<name>` |
 
 ## Product areas in code
@@ -18,7 +19,8 @@ This guide covers the starter itself: a JSON API for notes with localized pages,
 | Area | Backend |
 | --- | --- |
 | Notes | `app/Modules/Notes`, `app/Http/Controllers/Api/Note`, `app/Http/Requests/Api/Note`, `app/Policies/NotePolicy.php`, `app/Models/Note.php` |
-| Localized pages | `app/Modules/Localization`, `app/Http/Controllers/Web/Page`, `lang/` |
+| Localized pages | `app/Modules/Localization`, `app/Http/Controllers/Web/Page`, `lang/`, `resources/js/pages/page` |
+| Frontend | `resources/js` (its own guide: `resources/js/AGENTS.md`), `resources/views/app.blade.php`, `app/Http/Middleware/HandleInertiaRequests.php`, `app/Providers/TypeScriptTransformerServiceProvider.php` |
 | Access | Sanctum and spatie/laravel-permission, `config/sanctum.php`, `config/permission.php`, `app/Models/User.php` |
 | Limits and strictness | `app/Providers`, `config/rate-limits.php` |
 
@@ -37,7 +39,7 @@ When two sources disagree, the higher one wins:
 
 **Interface and copy**
 
-- Every string a person reads is a key of `lang/` in both languages (`en`, `nl`) and is read through `App\Support\Translate`. A key that no code reads fails the translation test.
+- Every string a person reads is a key of `lang/` in both languages (`en`, `nl`), read through `App\Support\Translate` in PHP and `t("ui.key")` in the frontend, whose keys are in `lang/<locale>/ui.php`. A key that no code reads fails the translation test, and so does a key that the frontend reads and `lang/` lacks.
 - The URL slug of a page is localized in `lang/<locale>/routes.php`; the middleware redirects to the canonical slug.
 
 **Authorization**
@@ -45,6 +47,11 @@ When two sources disagree, the higher one wins:
 - Authorize with permissions or policies on the route: `can:<permission>` for a check that names a permission, `can:<ability>,<parameter>` for a check on a record through its policy. Never role names. A group-wide gate does not count, and neither does a check in the controller or the form request.
 - `tests/Feature/Http/RoutePermissionCoverageTest.php` has no allowlist: it fails on any route behind a guard without a `can:` check. A route for guests carries `throttle` and nothing else.
 - Every route carries `throttle:<limiter>`; `tests/Feature/Http/RouteRateLimitCoverageTest.php` fails a route without one.
+
+**Frontend**
+
+- The backend renders every page with `Inertia::render` and a Data class; the frontend draws it. `resources/js/AGENTS.md` holds the layers and the one way per task of the frontend. Run its checks with `bash scripts/checks.sh --part frontend` and its tests with `npm test`; the Node version is the one line of `.node-version`.
+- The types of the frontend are generated from the backend: a Data class carries `#[TypeScript]`, `php artisan typescript:transform` writes `resources/js/types/generated.ts`, and the file is committed and never edited.
 
 **Backend and tooling**
 
@@ -71,6 +78,9 @@ Every task has one way to do it. New code copies the example file, not the neigh
 | Current time | `now()`; never `time()`, `Carbon\Carbon` or `Date::now()` (PHPStan) | `phpstan.neon` |
 | Enum | backed by a string, UPPER_CASE cases (`tests/Unit/ArchClassShapeTest.php`) | `app/Modules/Notes/Enums/NotePermission.php` |
 | File size | at most 400 lines per PHP file and 80 per method (`tests/Unit/FileSizeTest.php`, `tests/Unit/MethodSizeArchitectureTest.php`, no list) | `app/Modules/Notes/Services/NoteService.php` |
+| Frontend page | `Inertia::render('<folder>/<page>', <Name>Data)` from a controller and one file `resources/js/pages/<folder>/<page>.tsx` that destructures its typed props (`tests/Unit/InertiaPageArchitectureTest.php`, ESLint) | `resources/js/pages/page/show.tsx` |
+| Frontend text | a key of `lang/<locale>/ui.php` in both languages, read with `t("ui.key")` from `useTranslate` (the translation key test) | `resources/js/components/skip-link.tsx` |
+| Frontend types | `#[TypeScript]` on the Data class, generated into `resources/js/types/generated.ts`, never hand-written (`tests/Unit/TypeScriptAttributeArchitectureTest.php`, `tests/Feature/Providers/TypeScriptTransformerServiceProviderTest.php`) | `app/Modules/Localization/Data/PageData.php` |
 | JSON response | a `<Name>Data` DTO or a collection of them; never `response()->json()`, an array or an API resource (`tests/Unit/ArchJsonEndpointsTest.php`) | `app/Modules/Notes/Data/NoteData.php` |
 | Layout | the folder table in `app/AGENTS.md`; one module per domain (`tests/Unit/ModuleLayoutArchitectureTest.php`, `tests/Unit/OneModulePerDomainArchitectureTest.php`, no list) | `app/Modules/Notes/Actions/CreateNote.php` |
 | Locale | the URL carries it for pages, `X-Locale` or `Accept-Language` for the API; the middleware sets it | `app/Http/Middleware/SetLocale.php` |
@@ -91,4 +101,4 @@ Every task has one way to do it. New code copies the example file, not the neigh
 
 ## Scoped guidance
 
-More specific `AGENTS.md` files under `app` and `tests` add instructions for those areas. `docs/ci.md` describes the pipeline, `docs/kit-sync.md` the link to the kit, and `docs/guards/ci-contract.md` the rules the CI contract test pins.
+More specific `AGENTS.md` files under `app`, `resources/js` and `tests` add instructions for those areas. `docs/ci.md` describes the pipeline, `docs/kit-sync.md` the link to the kit, and `docs/guards/ci-contract.md` the rules the CI contract test pins.
