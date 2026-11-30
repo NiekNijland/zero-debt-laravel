@@ -50,7 +50,7 @@ When two sources disagree, the higher one wins:
 
 **Frontend**
 
-- The backend renders every page with `Inertia::render` and a Data class; the frontend draws it. `resources/js/AGENTS.md` holds the layers and the one way per task of the frontend. Run its checks with `bash scripts/checks.sh --part frontend` and its tests with `npm test`; the Node version is the one line of `.node-version`.
+- The backend renders every page with `Inertia::render` and a Data class; the frontend draws it. `resources/js/AGENTS.md` holds the layers and the one way per task of the frontend. Run its checks with `bash scripts/checks.sh --part frontend` and its tests with `npm test`; the Node version is in `.node-version`, and the GitLab and Bitbucket pipelines repeat it.
 - The types of the frontend are generated from the backend: a Data class carries `#[TypeScript]`, `php artisan typescript:transform` writes `resources/js/types/generated.ts`, and the file is committed and never edited.
 
 **Backend and tooling**

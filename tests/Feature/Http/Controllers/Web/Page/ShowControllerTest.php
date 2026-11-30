@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 use Inertia\Testing\AssertableInertia;
 
-beforeEach(function (): void {
-    $this->withoutVite();
-});
-
 it('renders the page component in the locale of the url', function (): void {
     $this->get(route('pages.show', ['locale' => 'nl', 'slug' => 'over']))
         ->assertOk()
@@ -17,7 +13,7 @@ it('renders the page component in the locale of the url', function (): void {
             ->where('locale', 'nl')
             ->where('slug', 'over')
             ->where('title', 'Over deze starter')
-            ->where('urls', ['nl' => url('/nl/over'), 'en' => url('/en/about')]));
+            ->where('urls', ['nl' => '/nl/over', 'en' => '/en/about']));
 
     $this->get(route('pages.show', ['locale' => 'en', 'slug' => 'about']))
         ->assertOk()
@@ -37,4 +33,10 @@ it('answers not found for an unknown slug', function (): void {
 
 it('answers not found for an unknown locale', function (): void {
     $this->getJson(route('pages.show', ['locale' => 'de', 'slug' => 'about']))->assertNotFound();
+});
+
+it('does not name an internal class when the locale is unknown', function (): void {
+    $this->getJson(route('pages.show', ['locale' => 'de', 'slug' => 'about']))
+        ->assertNotFound()
+        ->assertJsonMissing(['message' => 'Case [de] not found on Backed Enum [App\\Modules\\Localization\\Enums\\Locale].']);
 });

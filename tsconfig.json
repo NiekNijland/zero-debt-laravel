@@ -25,5 +25,12 @@
         "lib": ["dom", "dom.iterable", "esnext"],
         "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom/vitest"]
     },
-    "include": ["resources/js/**/*.ts", "resources/js/**/*.tsx", "resources/js/**/*.d.ts", "vite.config.ts", "vitest.setup.ts", "eslint.config.js", "tools"]
+    "include": [
+        "resources/js/**/*.ts",
+        "resources/js/**/*.tsx",
+        "resources/js/**/*.d.ts",
+        "vite.config.ts",
+        "vitest.config.ts",
+        "vitest.setup.ts"
+    ]
 }

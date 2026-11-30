@@ -53,6 +53,21 @@ it('names a page that does not exist and a page that nobody renders, under a dot
         ->and(implode("\n", $violations))->toContain('no controller renders "page/orphan"');
 });
 
+it('reads the name of a page as case-sensitive, as the bundler does on Linux', function (): void {
+    $root = SourceSandbox::create([
+        'app/Http/Controllers/ShowController.php' => "<?php\nreturn Inertia::render('page/Show');\n",
+        'resources/js/pages/page/show.tsx' => "export default 1;\n",
+    ], prefix: '.checkout-');
+
+    try {
+        $violations = new InertiaPageGuard(new PhpFileInspector(), $root, 'app/Http/Controllers', 'resources/js/pages', '.tsx')->violations();
+    } finally {
+        SourceSandbox::remove($root);
+    }
+
+    expect(implode("\n", $violations))->toContain('renders "page/Show" and resources/js/pages/page/Show.tsx does not exist');
+});
+
 it('renders every page through Inertia::render and every controller renders a page that exists', function (): void {
     expect(new InertiaPageGuard(new PhpFileInspector(), dirname(__DIR__, 2), 'app/Http/Controllers', 'resources/js/pages', '.tsx')->violations())->toBe([]);
 });

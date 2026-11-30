@@ -28,7 +28,7 @@ final readonly class TypeScriptAttributeGuard
         $classes = 0;
 
         foreach ($this->inspector->phpFiles($this->root . '/' . $this->folder) as $file) {
-            if (! str_contains($file, '/' . $this->suffix . '/')) {
+            if (! str_contains('/' . mb_substr($file, mb_strlen($this->root) + 1), '/' . $this->suffix . '/')) {
                 continue;
             }
 

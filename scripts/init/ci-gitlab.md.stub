@@ -6,9 +6,9 @@ The pipeline is one file, `.gitlab-ci.yml`. A developer runs the same checks bef
 
 | Run | When | What |
 | --- | --- | --- |
-| checks | every merge request pipeline | `bash scripts/checks.sh --part $PART`, one job per part of the checks script (`gate`, `static`, `guards`, `repo`) as a `parallel:matrix`; the merge request may merge only when every job passed |
+| checks | every merge request pipeline | `bash scripts/checks.sh --part $PART`, one job per part of the checks script (`gate`, `static`, `guards`, `repo`, `frontend`) as a `parallel:matrix`; the merge request may merge only when every job passed |
 | checks on the default branch | every push to the default branch | the same parts with `--main`, which has no base to compare with |
-| tests | every merge request and every push to the default branch | `composer test:unit`: Pest in parallel with pcov coverage held at the committed floor |
+| tests | every merge request and every push to the default branch | `composer test:unit`: Pest in parallel with pcov coverage held at the committed floor; the job `frontend-tests` runs `npm test`: Vitest with coverage thresholds of 100 |
 | mutation | every merge request | `bash scripts/mutation.sh --changed`: the mutation tests on the files the merge request changes |
 | smoke | every merge request and every push to the default branch | a stack booted with seeded data and the production drivers, then the checks of the smoke paragraph below |
 | scheduled | the pipeline schedule, once a day | `bash scripts/checks.sh --scheduled`, the full dashboard with its online rows, and the whole-tree mutation run |
@@ -23,7 +23,7 @@ The checks job has no `rules:changes` filter: a merge request that only edits a 
 - **Time limits.** Every job has an integer `timeout` in minutes.
 - **Full history.** `GIT_DEPTH` is `"0"`, because the checks script fetches the base.
 - **Read only.** No job commits, adds or pushes. The job variable `CHECK_BASE` is the target branch of the merge request. Merge requests from a fork are not supported: the target branch is not in the origin of a fork, so the base fetch fails.
-- **Lock file.** Every install is `composer install` from the lock file; `composer update` and `composer require` never run in a check.
+- **Lock file.** Every install is `composer install` or `npm ci` from the lock file; `composer update`, `composer require` and `npm install` never run in a check. Node is one release, downloaded by checksum, the same as `.node-version`.
 - **The database.** The service has the alias `database`, the password variable of its engine, and the jobs set `DB_HOST=database`; the `<env>` entries of `phpunit.xml` do not override a variable that is already set. The smoke job sets the production drivers: database cache, database queue and the `pgsql` connection.
 - **Mutation.** The mutation job runs `bash scripts/mutation.sh --changed` on a merge request; the scheduled job runs `bash scripts/mutation.sh` over the whole tree.
 - **One suite per trigger.** A suite runs once per trigger: no two jobs run `composer test:unit` on the same event.
@@ -55,8 +55,8 @@ These settings live on the host and are the owner's to set and to read back:
 
 ## Smoke
 
-The smoke job migrates and seeds a PostgreSQL 17 database, starts the built-in PHP server with the production drivers in its environment and checks five things: the application reports the cache, queue, session and database drivers of production; a page answers with its body; the API refuses a request without a token with the translated message; the rate limit header is present; the demo user signs in with a token, writes a note and reads it back. The production seed creates the permissions and no user, because `DemoUserSeeder` refuses to run in production; the job runs that one seeder with `APP_ENV=local` and issues the token with `php artisan notes:issue-token`, so no password or token is stored in the repository.
+The smoke job migrates and seeds a PostgreSQL 17 database, starts the built-in PHP server with the production drivers in its environment and checks five things: the application reports the cache, queue, session and database drivers of production; a page answers with its Inertia page object; the API refuses a request without a token with the translated message; the rate limit header is present; the demo user signs in with a token, writes a note and reads it back. The production seed creates the permissions and no user, because `DemoUserSeeder` refuses to run in production; the job runs that one seeder with `APP_ENV=local` and issues the token with `php artisan notes:issue-token`, so no password or token is stored in the repository.
 
 ## Not applicable here
 
-The starter has no frontend, so two points of the kit's contract have no subject: the type-aware lint cache and a browser in the smoke run. The `frontend-tests` job of the kit's skeleton is left out. The pipeline has no job that syncs the kit pin: `docs/kit-sync.md` says how to bump it by hand.
+The smoke run is not in a browser: the one page of the starter is checked through the Inertia page object that the document carries, so the browser group of the kit's contract has no subject yet. A flow that needs a browser adds one to the smoke run. The pipeline has no job that syncs the kit pin: `docs/kit-sync.md` says how to bump it by hand.

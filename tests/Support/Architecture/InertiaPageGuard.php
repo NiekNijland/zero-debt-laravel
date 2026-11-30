@@ -45,7 +45,7 @@ final readonly class InertiaPageGuard
         }
 
         foreach (array_unique($rendered) as $component) {
-            if (! is_file($this->pagePath($component))) {
+            if (! in_array($component, $this->pages(), true)) {
                 $violations[] = $this->controllerFolder . ': a controller renders "' . $component . '" and ' . $this->pageFolder . '/' . $component . $this->pageExtension . ' does not exist: the name is the path of the page below ' . $this->pageFolder;
             }
         }
@@ -138,10 +138,5 @@ final readonly class InertiaPageGuard
         sort($pages);
 
         return $pages;
-    }
-
-    private function pagePath(string $component): string
-    {
-        return $this->root . '/' . $this->pageFolder . '/' . $component . $this->pageExtension;
     }
 }

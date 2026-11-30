@@ -106,10 +106,25 @@ const restrictedGlobals = Object.values(doors)
         message: `${name} has one door in lib/: a browser API behaves the same everywhere through it.`,
     }));
 
+const restrictedProperties = ["window", "globalThis"].flatMap((object) =>
+    Object.values(doors)
+        .flat()
+        .map((property) => ({
+            object,
+            property,
+            message: `${property} has one door in lib/: a browser API behaves the same everywhere through it.`,
+        }))
+);
+
 const focusedTestRules = [
     {
         selector:
-            "CallExpression[callee.type='MemberExpression'][callee.property.name=/^(only|skip|todo|skipIf|runIf|fails)$/][callee.object.name=/^(it|test|describe|bench)$/]",
+            "MemberExpression[property.name=/^(only|skip|todo|skipIf|runIf|fails)$/]:has(> Identifier.object[name=/^(it|test|describe|bench)$/])",
+        message: "Every test runs and passes, or is deleted.",
+    },
+    {
+        selector:
+            "MemberExpression[property.name=/^(only|skip|todo|skipIf|runIf|fails)$/] > MemberExpression.object > Identifier.object[name=/^(it|test|describe|bench)$/]",
         message: "Every test runs and passes, or is deleted.",
     },
     {
@@ -129,7 +144,12 @@ export default defineConfig(
     },
     js.configs.recommended,
     {
-        files: ["resources/js/**/*.{ts,tsx}", "vite.config.ts", "vitest.setup.ts"],
+        files: [
+            "resources/js/**/*.{ts,tsx}",
+            "vite.config.ts",
+            "vitest.config.ts",
+            "vitest.setup.ts",
+        ],
         extends: [tseslint.configs.recommendedTypeChecked, tseslint.configs.stylisticTypeChecked],
         languageOptions: {
             globals: { ...globals.browser },
@@ -141,6 +161,7 @@ export default defineConfig(
             ...settledTypedRules,
             "names/kebab-case": ["error"],
             "no-restricted-globals": ["error", ...restrictedGlobals],
+            "no-restricted-properties": ["error", ...restrictedProperties],
             "no-restricted-syntax": ["error", ...sourceShapeRules],
             "@typescript-eslint/no-restricted-types": ["error", { types: functionComponentTypes }],
             "no-restricted-imports": [
@@ -179,6 +200,10 @@ export default defineConfig(
         },
     },
     {
+        files: ["resources/js/lib/**/*.{ts,tsx}"],
+        rules: { "no-restricted-globals": ["error"], "no-restricted-properties": ["error"] },
+    },
+    {
         files: ["resources/js/types/generated.ts"],
         rules: {
             "no-restricted-syntax": [
@@ -192,7 +217,7 @@ export default defineConfig(
         rules: { "@typescript-eslint/consistent-type-definitions": ["error", "interface"] },
     },
     {
-        files: ["vite.config.ts", "eslint.config.js", "tools/**/*.js"],
+        files: ["vite.config.ts", "vitest.config.ts", "eslint.config.js", "tools/**/*.js"],
         languageOptions: { globals: { ...globals.node } },
     },
     eslintConfigPrettier

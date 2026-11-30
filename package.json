@@ -1,13 +1,16 @@
 {
     "$schema": "https://json.schemastore.org/package.json",
     "private": true,
+    "engines": {
+        "node": ">=22"
+    },
     "type": "module",
     "scripts": {
         "dev": "vite",
         "build": "vite build",
         "typecheck": "tsc --noEmit --incremental false",
-        "lint": "eslint resources/js --max-warnings 0",
-        "format": "prettier --check resources/js vite.config.ts vitest.setup.ts eslint.config.js tools",
+        "lint": "eslint resources/js vite.config.ts vitest.config.ts vitest.setup.ts eslint.config.js tools --max-warnings 0",
+        "format": "prettier --check resources/js vite.config.ts vitest.config.ts vitest.setup.ts eslint.config.js tools",
         "unused": "knip",
         "test": "vitest run --coverage"
     },
@@ -21,7 +24,7 @@
         "@eslint/js": "^9.39.5",
         "@testing-library/jest-dom": "^8.0.0",
         "@testing-library/react": "^16.3.3",
-        "@types/node": "^26.6.11",
+        "@types/node": "^22.20.7",
         "@types/react": "^19.3.3",
         "@types/react-dom": "^19.3.0",
         "@vitejs/plugin-react": "^6.3.0",

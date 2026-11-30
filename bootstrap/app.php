@@ -12,8 +12,10 @@ use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Routing\Exceptions\BackedEnumCaseNotFoundException;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Support\Facades\Route;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -32,6 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(static fn (): bool => true);
+        $exceptions->map(static fn (BackedEnumCaseNotFoundException $exception): NotFoundHttpException => new NotFoundHttpException());
         $exceptions->map(static fn (AuthenticationException $exception): AuthenticationException => new AuthenticationException(Translate::string('Unauthenticated.')));
         $exceptions->map(static fn (AuthorizationException $exception): AuthorizationException => new AuthorizationException(Translate::string('This action is unauthorized.')));
     })

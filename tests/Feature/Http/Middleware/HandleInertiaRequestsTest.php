@@ -2,23 +2,23 @@
 
 declare(strict_types=1);
 
-use Illuminate\Support\Collection;
-use Inertia\Testing\AssertableInertia;
+use App\Http\Middleware\HandleInertiaRequests;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\App;
 
-beforeEach(function (): void {
-    $this->withoutVite();
-});
+it('shares the locale of the application, so a layout can read it on every page', function (string $locale): void {
+    App::setLocale($locale);
 
-it('shares the locale of the request with every page', function (string $locale, string $slug): void {
-    $this->get(route('pages.show', ['locale' => $locale, 'slug' => $slug]))
-        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('locale', $locale));
-})->with([
-    'english' => ['en', 'about'],
-    'dutch' => ['nl', 'over'],
-]);
+    expect(new HandleInertiaRequests()->share(Request::create('/'))['locale'])->toBe($locale);
+})->with(['en', 'nl']);
 
 it('shares the interface texts of the locale of the request, keyed by their path in lang/ui.php', function (): void {
-    $this->get(route('pages.show', ['locale' => 'en', 'slug' => 'about']))
-        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
-            ->where('translations', fn (mixed $texts): bool => $texts instanceof Collection && $texts->get('ui.skip_to_content') === 'Skip to content' && $texts->get('ui.locale.nl') === 'Dutch'));
+    App::setLocale('nl');
+
+    expect(new HandleInertiaRequests()->share(Request::create('/'))['translations'])->toBe([
+        'ui.language' => 'Taal',
+        'ui.locale.en' => 'Engels',
+        'ui.locale.nl' => 'Nederlands',
+        'ui.skip_to_content' => 'Ga naar de inhoud',
+    ]);
 });

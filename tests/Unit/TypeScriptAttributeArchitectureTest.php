@@ -43,6 +43,18 @@ it('reads the Data folders of the modules, below a checkout under a dot director
         ->and($none[0])->toContain('has read nothing');
 });
 
+it('reads the folder below the root only, so a checkout under a directory named Data is not all violations', function (): void {
+    $sandbox = SourceSandbox::create(['Data/app/Modules/Orders/Actions/PlaceOrder.php' => "<?php\nfinal class PlaceOrder {}\nfinal class Other {}\n", 'Data/app/Modules/Orders/Data/OrderData.php' => "<?php\n#[TypeScript]\nfinal class OrderData {}\n"], prefix: '.checkout-');
+
+    try {
+        $violations = new TypeScriptAttributeGuard(new PhpFileInspector(), $sandbox . '/Data', 'app/Modules', 'Data', 'TypeScript')->violations();
+    } finally {
+        SourceSandbox::remove($sandbox);
+    }
+
+    expect($violations)->toBe([]);
+});
+
 it('has the attribute on every data class of every module', function (): void {
     expect(new TypeScriptAttributeGuard(new PhpFileInspector(), dirname(__DIR__, 2), 'app/Modules', 'Data', 'TypeScript')->violations())->toBe([]);
 });

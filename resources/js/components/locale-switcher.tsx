@@ -19,6 +19,8 @@ export const LocaleSwitcher = ({ current, urls }: LocaleSwitcherProps) => {
                     <li key={locale}>
                         <Link
                             href={urls[locale] ?? "/"}
+                            lang={locale}
+                            hrefLang={locale}
                             aria-current={locale === current ? "page" : undefined}
                         >
                             {names[locale]}

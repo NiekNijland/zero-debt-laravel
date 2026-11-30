@@ -7,7 +7,11 @@
 /tests/Unit/*ArchitectureTest.php @NiekNijland
 /.git-blame-ignore-revs @NiekNijland
 /renovate.json @NiekNijland
+/.node-version @NiekNijland
 /eslint.config.js @NiekNijland
+/vitest.config.ts @NiekNijland
+/vite.config.ts @NiekNijland
+/tsconfig.json @NiekNijland
 /tools/eslint/ @NiekNijland
 /.zero-debt-kit-version @NiekNijland
 /tools/codemods/ @NiekNijland
