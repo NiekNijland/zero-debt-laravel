@@ -1,4 +1,5 @@
 /scripts/ @NiekNijland
+/ci/ @NiekNijland
 /.github/workflows/ @NiekNijland
 /.gitlab-ci.yml @NiekNijland
 /bitbucket-pipelines.yml @NiekNijland

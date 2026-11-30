@@ -8,7 +8,7 @@ A Laravel 13 API starter at the end state of the [zero-debt kit](https://github.
 
 ## The kit's reference implementation
 
-This repository is the worked example of the kit: its `reference-project/` folder is a pointer to this starter, and where the kit says "the reference" it means the file at that path here. It is one small application (a JSON API for notes with localized pages on PostgreSQL), built by following the kit step by step, and everything in it runs under its own `scripts/checks.sh`. It is pinned to one kit commit (`.zero-debt-kit-version`), so it is usually a few steps behind the kit's `main`; where the two differ, the kit wins, and `KIT-FINDINGS.md` lists what building this starter found wrong or missing in the kit. It does not cover a multi-tenant application, a frontend, a CI host other than GitHub, queued jobs or a register of stored class names; the kit still prescribes those and lists the missing variants in its `docs/starter-variants.md`. Copy a guard together with its detector classes and its thin test; the GitHub workflow guard, for example, is self-contained in ten classes of `tests/Support/Architecture` (`GithubWorkflowGuard`, `GithubWorkflowReader`, `GithubWorkflowRules`, `GithubJobRules`, `GithubRunnerRules`, `GithubChecksRules`, `AuxiliarySecretRule`, `CiSafetyGuard`, `ChecksParts` and `DatabaseEngine`), and needs neither the shared source reader nor a guard for another CI host.
+This repository is the worked example of the kit: its `reference-project/` folder is a pointer to this starter, and where the kit says "the reference" it means the file at that path here. It is one small application (a JSON API for notes with localized pages on PostgreSQL), built by following the kit step by step, and everything in it runs under its own `scripts/checks.sh`. It is pinned to one kit commit (`.zero-debt-kit-version`), so it is usually a few steps behind the kit's `main`; where the two differ, the kit wins, and `KIT-FINDINGS.md` lists what building this starter found wrong or missing in the kit. It does not cover a multi-tenant application, a frontend, queued jobs or a register of stored class names; the kit still prescribes those and lists the missing variants in its `docs/starter-variants.md`. Copy a guard together with its detector classes and its thin test; the GitHub workflow guard, for example, is self-contained in ten classes of `tests/Support/Architecture` (`GithubWorkflowGuard`, `GithubWorkflowReader`, `GithubWorkflowRules`, `GithubJobRules`, `GithubRunnerRules`, `GithubChecksRules`, `AuxiliarySecretRule`, `CiSafetyGuard`, `ChecksParts` and `DatabaseEngine`), and needs neither the shared source reader nor a guard for another CI host.
 
 ## Why
 
@@ -24,10 +24,12 @@ Anyone, including an agent working unattended, can contribute, and when CI is gr
 ## Use it as a template
 
 ```sh
-bash scripts/init.sh --name my-api --owner @your-github-user
+bash scripts/init.sh --name my-api --owner @your-user --ci github
 ```
 
-The script asks for what you do not give it: the project name, the Composer vendor, the ticket prefix of your commit messages (`NOTICKET` when you have no ticket system), the database image, the base branch and the code owner. It rewrites `composer.json`, `.env.example`, this title, `scripts/kit-config.sh`, `scripts/ci-commit-messages.sh`, `.github/CODEOWNERS`, `renovate.json` and the workflows, removes the demo module Notes with its routes, migration, factory, seeder, command, tests and the lines of the guides and the smoke job that name it (so the project starts with no domain, no route and no permission, and every guard and the coverage floor of 100 hold on that empty tree), refreshes the hash of `composer.lock`, and deletes itself with its test. `--dry-run` prints every change and writes nothing. Commit the result with `[ratchet: script] instantiate the template` in the message: the files it changes are guarded files.
+`--ci` picks the CI host of the project: `github` (the default, GitHub Actions), `gitlab` (`.gitlab-ci.yml`) or `bitbucket` (`bitbucket-pipelines.yml`). The script keeps that pipeline with its guard, and removes the files of the other two.
+
+The script asks for what you do not give it: the project name, the Composer vendor, the ticket prefix of your commit messages (`NOTICKET` when you have no ticket system), the database image, the base branch, the code owner and the CI host. It rewrites `composer.json`, `.env.example`, this title, `scripts/kit-config.sh`, `scripts/ci-commit-messages.sh`, `.github/CODEOWNERS`, `renovate.json` and the workflows, removes the demo module Notes with its routes, migration, factory, seeder, command, tests and the lines of the guides and the smoke job that name it (so the project starts with no domain, no route and no permission, and every guard and the coverage floor of 100 hold on that empty tree), refreshes the hash of `composer.lock`, and deletes itself with its test. `--dry-run` prints every change and writes nothing. Commit the result with `[ratchet: script] instantiate the template` in the message: the files it changes are guarded files.
 <!-- init:end -->
 
 ## Quick start
@@ -100,6 +102,7 @@ tests/Support/Architecture                               the detector classes of
 scripts/                                                 the kit's scripts with this project's config
 docs/                                                    decisions, rubric, CI, kit sync
 .github/workflows                                        kit-checks, kit-sync, kit-canary
+ci/                                                      the same pipeline for GitLab CI and Bitbucket Pipelines
 ```
 
 ## Staying in step with the kit

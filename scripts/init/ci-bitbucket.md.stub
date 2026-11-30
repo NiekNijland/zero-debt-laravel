@@ -1,0 +1,61 @@
+# CI
+
+The pipeline is one file, `bitbucket-pipelines.yml`. A developer runs the same checks before a push with `bash scripts/checks.sh`, so the result in CI is the result on the machine. `tests/Unit/BitbucketPipelineArchitectureTest.php` reads the pipeline file, the checks script and the task runner scripts on every run, and the rules it pins are in `docs/guards/ci-contract.md`. The pipeline file and its guard have been checked by text and by running the setup and the test commands in the image on a developer machine; a run on Bitbucket itself is not yet proven.
+
+## The six runs
+
+| Run | When | What |
+| --- | --- | --- |
+| checks | every pull request | `bash scripts/checks.sh --part <name>`, one step per part of the checks script (`gate`, `static`, `guards`, `repo`) in a `parallel` block |
+| checks on the main branch | every push to the main branch | the same parts with `--main`, which has no base to compare with |
+| tests | every pull request and every push to the main branch | `composer test:unit`: Pest in parallel with pcov coverage held at the committed floor |
+| mutation | every pull request | `bash scripts/mutation.sh --changed`: the mutation tests on the files the pull request changes |
+| smoke | every pull request and every push to the main branch | a stack booted with seeded data and the production drivers, then the checks of the smoke paragraph below |
+| scheduled | the schedule of the custom pipeline `scheduled`, once a day | `bash scripts/checks.sh --scheduled`, the full dashboard with its online rows, and the whole-tree mutation run |
+
+The pull request pipeline has no `condition` filter: a pull request that only edits a guide runs every check. No step is manual, and nothing is allowed to fail: no step is optional, no command is forced to succeed, no step is switched off.
+
+## Rules of the pipeline file
+
+- **One step per part.** The `parallel` block of the pull request pipeline has one step per part of `bash scripts/checks.sh --list-parts`, and each runs exactly `bash scripts/checks.sh --part <name>`. A new part of the checks script is a new step.
+- **Required.** The branch restriction of the main branch requires a successful build and every step of the pull request pipeline.
+- **Pinning.** The image names a digest, and the dependency bot keeps it current. The two downloaded tools, Composer and gitleaks, are checked against a checksum. The service image is `postgres:17`, the value of `DATABASE_IMAGE` in `scripts/kit-config.sh`.
+- **Time limits.** Every step has an integer `max-time` in minutes.
+- **Full history.** `clone: depth: full`, because the checks script fetches the base. A pull request pipeline merges the destination branch into the checkout first, so `HEAD` is that merge and `BITBUCKET_COMMIT` is not: the checks read `HEAD`, and `CHECK_HEAD` is never set.
+- **Read only.** No step commits, adds or pushes. `CHECK_BASE` is `BITBUCKET_PR_DESTINATION_BRANCH`.
+- **Lock file.** Every install is `composer install` from the lock file; `composer update` and `composer require` never run in a check.
+- **The database.** A service of a step is reached at `127.0.0.1`. Bitbucket has no health check for a service, so the first line of a step that has the database waits for port 5432. The smoke step sets the production drivers: database cache, database queue and the `pgsql` connection.
+- **Mutation.** The mutation step runs `bash scripts/mutation.sh --changed` on a pull request; the scheduled step runs `bash scripts/mutation.sh` over the whole tree.
+- **One suite per trigger.** A suite runs once per trigger: no two steps run `composer test:unit` on the same event.
+- **The image.** The official PHP image has no extensions: every step installs `pdo_pgsql`, `pcntl`, `pcov` and Composer with the same setup lines. A project that builds its own image replaces those lines and keeps the digest.
+
+## Code owners
+
+The files that carry the guards are covered by a code-owners rule that names a person: `scripts/`, `bitbucket-pipelines.yml`, the guard folder `tests/Support/Architecture`, the thin tests `tests/Unit/*ArchitectureTest.php`, `renovate.json`, `.zero-debt-kit-version` and `CODEOWNERS` itself. `tests/Unit/CodeOwnersArchitectureTest.php` fails a guard file that no rule covers. Whether Bitbucket enforces the file as a required review depends on the plan; where it does not, set default reviewers on the branch restriction instead (unverified here). The override tag sits in a commit message that the author writes, so only the review of the code owner stops an author from writing it to get past a guard.
+
+## What the repository cannot hold
+
+These settings live on the host and are the owner's to set and to read back:
+
+- Branch restrictions on the main branch: merging only through a pull request, at least one approval, "Check for at least 1 successful build", and no pushes that skip the pull request.
+- The schedule of the custom pipeline `scheduled` (Repository settings, Pipelines, Schedules): once a day, on the main branch, set by someone with admin rights. Without it the scheduled run never happens.
+- To re-run a pull request pipeline without a push, `POST /pipelines` with `pipeline_pullrequest_target`.
+
+## The task runner and the analyser
+
+- The six scripts of `composer.json` keep their names: `test`, `test:lint`, `test:types`, `test:type-coverage`, `test:unit` and `lint`. `test` is `bash scripts/checks.sh`, every command of the three `test:*` check scripts is a line of the checks script, and `lint` rewrites files, so no pipeline calls it.
+- The analyser paths name every folder of the source and test paths of `scripts/ci-ratchets.sh` and `public`, and the configs include the bleeding-edge file and each extension.
+- Every guard test file is in the guard group, `uses()->group('arch')`, and the checks script runs `--group=arch`.
+- `.git-blame-ignore-revs` exists and every hash in it is a commit of the history.
+
+## The checks script
+
+`scripts/checks.sh` has four stages in this order: the base copy of the ratchet script with `--guard`, the ratchets, the dashboard with `--offline --details`, and the parallel checks. It holds no `<placeholder>`. Every task checks the whole tree: no command takes a list of changed files, the formatter runs with `--test`, the refactoring tool with `--dry-run` and type coverage with `--min=100`. The audit of a deploying branch covers production dependencies only (`--no-dev`), the audit of a pull request covers everything. `DEFAULT_BASE_BRANCH` in `scripts/kit-config.sh` is the branch pull requests target.
+
+## Smoke
+
+The smoke job migrates and seeds a PostgreSQL 17 database, starts the built-in PHP server with the production drivers in its environment and checks five things: the application reports the cache, queue, session and database drivers of production; a page answers with its body; the API refuses a request without a token with the translated message; the rate limit header is present; the demo user signs in with a token, writes a note and reads it back. The production seed creates the permissions and no user, because `DemoUserSeeder` refuses to run in production; the job runs that one seeder with `APP_ENV=local` and issues the token with `php artisan notes:issue-token`, so no password or token is stored in the repository.
+
+## Not applicable here
+
+The starter has no frontend, so two points of the kit's contract have no subject: the type-aware lint cache and a browser in the smoke run. The `frontend-tests` job of the kit's skeleton is left out. The pipeline has no job that syncs the kit pin: `docs/kit-sync.md` says how to bump it by hand.

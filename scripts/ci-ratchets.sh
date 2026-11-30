@@ -39,7 +39,7 @@ LINT_CONFIG=""
 LINT_BASELINE=""
 # The folder with the keyed baselines that keyed-baseline.sh writes, one file per check.
 KEYED_BASELINES="baselines?"
-CI_FILES=".github/workflows?,scripts"
+CI_FILES=".github/workflows?,.gitlab-ci.yml?,bitbucket-pipelines.yml?,scripts"
 # The values that other scripts read too (the caps file, the base branch, the remote) are in kit-config.sh, next to this script.
 GUARDED_FILES=".gitattributes,CODEOWNERS?,.github/CODEOWNERS,docs/CODEOWNERS?,.gitlab/CODEOWNERS?,scripts/kit-config.sh?,scripts/debt-dashboard.sh?,scripts/ci-commit-messages.sh?,scripts/ci-parallel.sh?,scripts/keyed-baseline.sh?,scripts/audit-gate.sh?,scripts/mutation.sh?,scripts/checks.sh?,bitbucket-pipelines.yml?,.github/workflows?,.gitlab-ci.yml?"
 # The rows that never go below 0 but still take an override at 0 (a reason that is itself a decision: a justified comment, a pinned
