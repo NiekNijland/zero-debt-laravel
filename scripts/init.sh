@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 
 # Turns this template into your project, once. It sets the project name, the ticket prefix, the database image, the base
-# branch and the code owner in every file that holds them (the owner replaces the one of every rule of .github/CODEOWNERS),
+# branch and the code owner in every file that holds them (the owner replaces the one of every rule of the code-owners file),
 # drops the badges of the template from the README, removes the demo module Notes with everything that refers to it so
-# the project starts empty, refreshes the lock file hash, and deletes itself with its test.
+# the project starts empty, keeps the pipeline of one CI host (--ci, default github: GitHub Actions; gitlab: .gitlab-ci.yml;
+# bitbucket: bitbucket-pipelines.yml) and removes the files of the other two with their guards, refreshes the lock file hash,
+# and deletes itself with its test.
 #
 #   bash scripts/init.sh [--dry-run] [--name <kebab-case name>] [--vendor <composer vendor>] [--ticket <PREFIX|NOTICKET>]
 #                        [--database-image <postgres:NN>] [--base-branch <branch>] [--owner <@user|@org/team>]
+#                        [--ci <github|gitlab|bitbucket>]
 #
 # A value that is not given as an argument is asked for, with the default in brackets. --dry-run prints every change and
 # writes nothing. Every change sets a line by its pattern and not by its old value, so a run that stopped half way is
@@ -26,9 +29,10 @@ TICKET_PREFIX=""
 IMAGE=""
 BASE=""
 OWNER=""
+CI_HOST=""
 
 usage() {
-    sed -n '3,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    sed -n '3,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
     exit 64
 }
 
@@ -41,6 +45,7 @@ while [ "$#" -gt 0 ]; do
         --database-image) [ "$#" -ge 2 ] || usage; IMAGE="$2"; shift 2 ;;
         --base-branch) [ "$#" -ge 2 ] || usage; BASE="$2"; shift 2 ;;
         --owner) [ "$#" -ge 2 ] || usage; OWNER="$2"; shift 2 ;;
+        --ci) [ "$#" -ge 2 ] || usage; CI_HOST="$2"; shift 2 ;;
         -h | --help) usage ;;
         *) echo "Init: unknown argument $1" >&2; usage ;;
     esac
@@ -69,6 +74,7 @@ ask NAME "Project name (kebab-case)" "my-project" "--name"
 ask TICKET_PREFIX "Ticket prefix of your commit messages (for example PROJ), or NOTICKET" "NOTICKET"
 ask IMAGE "Database image of the test and smoke runs, the production major version" "postgres:17"
 ask BASE "Base branch that pull requests target" "main"
+ask CI_HOST "CI host of the pipeline (github, gitlab or bitbucket)" "github"
 ask OWNER "Code owner of the guard files (@user or @org/team, a person or a team, never a bot)" "@OWNER" "--owner"
 
 OWNER_DEFAULT_VENDOR="${OWNER#@}"
@@ -79,6 +85,10 @@ ask VENDOR "Composer vendor name" "$OWNER_DEFAULT_VENDOR"
 [[ "$VENDOR" =~ ^[a-z0-9][a-z0-9-]*$ ]] || fail "the composer vendor \"$VENDOR\" is not lower-case letters, digits and hyphens"
 [[ "$TICKET_PREFIX" =~ ^(NOTICKET|[A-Z][A-Z0-9]+)$ ]] || fail "the ticket prefix \"$TICKET_PREFIX\" is NOTICKET or upper-case letters and digits, such as PROJ"
 [[ "$IMAGE" =~ ^postgres:[0-9]+(\.[0-9]+)?$ ]] || fail "the database image \"$IMAGE\" is not postgres:<major>: the starter's drivers, migrations and tests are PostgreSQL"
+case "$CI_HOST" in
+    github | gitlab | bitbucket) ;;
+    *) fail "the CI host \"$CI_HOST\" is not github, gitlab or bitbucket" ;;
+esac
 [[ "$BASE" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || fail "the base branch \"$BASE\" is not a simple branch name"
 [[ "$OWNER" =~ ^@[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$ ]] || fail "the owner \"$OWNER\" is not @user or @org/team"
 [ "$OWNER" != "@OWNER" ] || fail "the owner \"$OWNER\" is the placeholder of the template: name a person or a team"
@@ -96,10 +106,12 @@ else
     ZERO="$TICKET_PREFIX-0"
 fi
 
-FILES=(composer.json .env.example compose.yaml README.md scripts/kit-config.sh scripts/ci-commit-messages.sh .github/CODEOWNERS renovate.json .github/workflows/kit-checks.yml .github/workflows/kit-sync.yml)
+FILES=(composer.json .env.example compose.yaml README.md scripts/kit-config.sh scripts/ci-commit-messages.sh renovate.json)
 for file in "${FILES[@]}"; do
     [ -f "$file" ] || fail "$file is missing: this is not the template (run the script from a clean copy of it)"
 done
+[ -f .github/workflows/kit-checks.yml ] || [ -f .gitlab-ci.yml ] || [ -f bitbucket-pipelines.yml ] || fail "no pipeline file: this is not the template (run the script from a clean copy of it)"
+[ -f .github/CODEOWNERS ] || [ -f .gitlab/CODEOWNERS ] || [ -f CODEOWNERS ] || fail "no code-owners file: this is not the template (run the script from a clean copy of it)"
 grep -q 'init:start' README.md || fail "README.md has no init block: the template was changed, or init already ran"
 COMPOSER_BIN="${INIT_COMPOSER:-composer}"
 command -v "$COMPOSER_BIN" > /dev/null 2>&1 || [ "$DRY" -eq 1 ] || fail "$COMPOSER_BIN is not on the PATH: it refreshes the hash of composer.lock (INIT_COMPOSER names another binary)"
@@ -154,17 +166,106 @@ without_demo_smoke_steps() {
     '
 }
 
+github_only() {
+    [ "$CI_HOST" = "github" ] || return 0
+    "$@"
+}
+without_demo_pipeline() {
+    sed -E '/DemoUserSeeder/d' | awk '
+        function indent(line) { match(line, /^ */); return RLENGTH }
+        function flush() {
+            if (block != "" && block !~ /api\/v1\/notes|notes:issue-token/) { print block }
+            block = ""
+        }
+        block != "" {
+            if ($0 !~ /^[[:space:]]*$/ && indent($0) <= level) { flush() } else { block = block "\n" $0; next }
+        }
+        /^ *- \|$/ { block = $0; level = indent($0); next }
+        { print }
+        END { flush() }
+    '
+}
+pipeline_for() {
+    sed -E "s|^( +- name: )postgres:[0-9.]+\$|\\1$IMAGE|; s|^( +image: )postgres:[0-9.]+\$|\\1$IMAGE|; s|^    main:\$|    $BASE:|" | without_demo_pipeline
+}
+install_pipeline() {
+    local src="$1" dest="$2" tmp
+    [ -f "$src" ] || return 0
+    changed=$((changed + 1))
+    if [ "$DRY" -eq 1 ]; then
+        echo "  would set  $dest: the pipeline of $CI_HOST, database $IMAGE, branch $BASE"
+        return 0
+    fi
+    tmp="$(mktemp)"
+    pipeline_for < "$src" > "$tmp"
+    cat "$tmp" > "$dest"
+    rm -f "$tmp"
+    echo "  set        $dest: the pipeline of $CI_HOST, database $IMAGE, branch $BASE"
+}
+relocate() {
+    [ -f "$1" ] || return 0
+    changed=$((changed + 1))
+    if [ "$DRY" -eq 1 ]; then
+        echo "  would move $1 to $2"
+        return 0
+    fi
+    mkdir -p "$(dirname "$2")"
+    mv "$1" "$2"
+    echo "  moved      $1 to $2"
+}
+GITHUB_ONLY=(
+    .github/workflows tests/Unit/GithubWorkflowArchitectureTest.php tests/Unit/WorkflowDriversArchitectureTest.php
+    tests/Support/Architecture/GithubChecksRules.php tests/Support/Architecture/GithubJobRules.php tests/Support/Architecture/GithubRunnerRules.php
+    tests/Support/Architecture/GithubWorkflowGuard.php tests/Support/Architecture/GithubWorkflowReader.php tests/Support/Architecture/GithubWorkflowRules.php
+    tests/Support/Architecture/AuxiliarySecretRule.php tests/Support/Architecture/WorkflowDriversGuard.php
+    tests/Support/Ci/CiHostExamples.php tests/Support/Ci/CiHostVariants.php tests/Support/Ci/CiRunnerExamples.php
+)
+GITLAB_ONLY=(tests/Unit/GitlabPipelineArchitectureTest.php tests/Support/Architecture/GitlabPipelineGuard.php tests/Support/Ci/GitlabPipelineExamples.php tests/Support/Ci/fixtures/gitlab-ci.yml)
+BITBUCKET_ONLY=(tests/Unit/BitbucketPipelineArchitectureTest.php tests/Support/Architecture/BitbucketPipelineGuard.php tests/Support/Ci/BitbucketPipelineExamples.php tests/Support/Ci/fixtures/bitbucket-pipelines.yml)
+host_files() {
+    local path
+    case "$CI_HOST" in
+        github) for path in "${GITLAB_ONLY[@]}" "${BITBUCKET_ONLY[@]}"; do drop "$path"; done ;;
+        gitlab) for path in "${GITHUB_ONLY[@]}" "${BITBUCKET_ONLY[@]}" .github; do drop "$path"; done ;;
+        bitbucket) for path in "${GITHUB_ONLY[@]}" "${GITLAB_ONLY[@]}" .github; do drop "$path"; done ;;
+    esac
+}
+
 echo "Init: $([ "$DRY" -eq 1 ] && echo 'dry run, nothing is written' || echo 'writing')"
+echo "Init: the CI host $CI_HOST"
+case "$CI_HOST" in
+    github) CODEOWNERS_FILE=".github/CODEOWNERS" ;;
+    gitlab) CODEOWNERS_FILE=".gitlab/CODEOWNERS" ;;
+    bitbucket) CODEOWNERS_FILE="CODEOWNERS" ;;
+esac
+if [ "$CI_HOST" != "github" ]; then
+    case "$CI_HOST" in
+        gitlab) PIPELINE=".gitlab-ci.yml"; PR_TEMPLATE=".gitlab/merge_request_templates/Default.md"; SOURCE="ci/gitlab-ci.yml" ;;
+        bitbucket) PIPELINE="bitbucket-pipelines.yml"; PR_TEMPLATE=".bitbucket/pull_request_template.md"; SOURCE="ci/bitbucket-pipelines.yml" ;;
+    esac
+    install_pipeline "$SOURCE" "$PIPELINE"
+    relocate .github/CODEOWNERS "$CODEOWNERS_FILE"
+    relocate .github/pull_request_template.md "$PR_TEMPLATE"
+    place "ci-$CI_HOST.md.stub" docs/ci.md "the CI guide of $CI_HOST"
+    place kit-sync-manual.md.stub docs/kit-sync.md "the kit pin is bumped by hand"
+    place "ci-contract-$CI_HOST.md.stub" docs/guards/ci-contract.md "the contract guard of $CI_HOST"
+    place "renovate-docker.json.stub" renovate.json "the bot pins image digests"
+fi
+host_files
+drop ci
 edit composer.json "s|^(    \"name\": \")[^\"]*(\",)\$|\\1$VENDOR/$NAME\\2|; s|^(    \"description\": \")[^\"]*(\",)\$|\\1$NAME: a Laravel API with the zero-debt guards.\\2|" "name $VENDOR/$NAME"
 edit .env.example "s|^APP_NAME=.*\$|APP_NAME=$NAME|" "APP_NAME=$NAME"
 edit compose.yaml "s|^(    image: )postgres:[0-9.]+\$|\\1$IMAGE|" "service image $IMAGE"
 edit README.md "1s|^# .*\$|# $NAME|" "title $NAME"
 edit scripts/kit-config.sh "s|^DEFAULT_BASE_BRANCH=\"[^\"]*\"|DEFAULT_BASE_BRANCH=\"$BASE\"|; s|^DATABASE_IMAGE=\"[^\"]*\"|DATABASE_IMAGE=\"$IMAGE\"|" "DEFAULT_BASE_BRANCH=$BASE, DATABASE_IMAGE=$IMAGE"
 edit scripts/ci-commit-messages.sh "s|^TICKET='[^']*'|TICKET='$TICKET_PATTERN'|; s|^EXAMPLE='[^']*'|EXAMPLE='$EXAMPLE'|" "TICKET=$TICKET_PATTERN"
-edit .github/CODEOWNERS "s|[[:space:]]+@[A-Za-z0-9._/-]+\$| $OWNER|" "owner $OWNER"
+CODEOWNERS_DROP=""
+[ "$CI_HOST" = "github" ] || CODEOWNERS_DROP="/^\\/\\.github\\//d;"
+if [ "$DRY" -eq 1 ]; then CODEOWNERS_EDIT=".github/CODEOWNERS"; else CODEOWNERS_EDIT="$CODEOWNERS_FILE"; fi
+edit "$CODEOWNERS_EDIT" "/^\\/ci\\//d; $CODEOWNERS_DROP s|[[:space:]]+@[A-Za-z0-9._/-]+\$| $OWNER|" "owner $OWNER"
 edit renovate.json "s|\"commitMessagePrefix\": \"[^\"]*chore\\(deps\\):\"|\"commitMessagePrefix\": \"$ZERO chore(deps):\"|" "commitMessagePrefix $ZERO"
-edit .github/workflows/kit-checks.yml "s|^(        image: )postgres:[0-9.]+\$|\\1$IMAGE|; s|^(    branches: \\[)'[^']*'(\\])\$|\\1'$BASE'\\2|" "service image $IMAGE, push branch $BASE"
-edit .github/workflows/kit-sync.yml "s/[A-Z][A-Z0-9]*(-0)? chore\\(kit\\):/$ZERO chore(kit):/g" "commit prefix $ZERO"
+github_only edit .github/workflows/kit-checks.yml "s|^(        image: )postgres:[0-9.]+\$|\\1$IMAGE|; s|^(    branches: \\[)'[^']*'(\\])\$|\\1'$BASE'\\2|" "service image $IMAGE, push branch $BASE"
+github_only edit .github/workflows/kit-sync.yml "s/[A-Z][A-Z0-9]*(-0)? chore\\(kit\\):/$ZERO chore(kit):/g" "commit prefix $ZERO"
 
 echo "Init: the demo module Notes"
 DEMO_PATHS=(
@@ -212,6 +313,22 @@ rewrite_demo README.md "no demo user, no token command, no notes API in the desc
     -e 's#single-action controllers under `app/Http/Controllers/Api/Note`, form requests, a policy, middleware#single-action controllers under `app/Http/Controllers`, form requests, middleware#' \
     -e 's#a token is issued with `php artisan notes:issue-token <email>`, and the demo user exists outside production only#the API principal is a Sanctum personal access token#'
 
+if [ "$CI_HOST" = "github" ]; then
+    rewrite_demo docs/guards/ci-contract.md "no rule of the guards of the other hosts" sed -E '/^\| (gitlab|bitbucket)-pipeline \|/d'
+    rewrite_demo docs/ci.md "no section on the other CI hosts" awk '/^## Other CI hosts$/ { skip = 1; next } /^## / { skip = 0 } !skip { print }'
+fi
+rewrite_demo README.md "no line for the pipelines of the other hosts" sed -E '/^ci\/ +the same pipeline for GitLab CI and Bitbucket Pipelines$/d'
+if [ "$CI_HOST" != "github" ]; then
+    rewrite_demo AGENTS.md "the pipeline and code-owner paths of $CI_HOST" sed -E "s#\`\\.github/workflows\`#\`$PIPELINE\`#g; s#\`\\.github/CODEOWNERS\`#\`$CODEOWNERS_FILE\`#g"
+    rewrite_demo docs/review-rubric.md "the checklist path of $CI_HOST" sed -E "s#\`\\.github/pull_request_template\\.md\`#\`$PR_TEMPLATE\`#g; s#\`\\.github/workflows\`#\`$PIPELINE\`#g"
+    rewrite_demo "$PR_TEMPLATE" "the code-owners path of $CI_HOST" sed -E "s#\`\\.github/CODEOWNERS\`#\`$CODEOWNERS_FILE\`#g; s#the workflows#the pipeline#"
+    rewrite_demo README.md "the pipeline row and the layout line of $CI_HOST" awk -v pipeline="$PIPELINE" -v guard="$(printf '%s' "$CI_HOST" | awk '{ print toupper(substr($0, 1, 1)) substr($0, 2) }')PipelineArchitectureTest" '
+        /^\| The pipeline \|/ { print "| The pipeline | `" guard "`: a pipeline that narrows a check, skips a run, drops a time limit or an image digest or leaves the production drivers; `CiContractArchitectureTest`: a checks script that weakens a stage, a task runner or a dependency bot that drifts from the contract |"; next }
+        /^\.github\/workflows  / { printf "%-56s the pipeline: checks, tests, smoke, scheduled\n", pipeline; next }
+        { print }
+    '
+fi
+
 if [ "$DRY" -eq 1 ]; then
     echo "Init: dry run done, $changed file change(s) planned; it would also remove the init block of README.md, refresh composer.lock, and delete scripts/init.sh, scripts/init and the test of the script."
     exit 0
@@ -230,13 +347,13 @@ cat "$tmp" > README.md
 rm -f "$tmp"
 echo "  set        README.md: init block and badges removed"
 
-LEFT="$(grep -rIn --exclude-dir=vendor --exclude-dir=.git --exclude-dir=node_modules -e 'zero-debt/laravel' -e '@OWNER' -e 'NiekNijland/zero-debt-laravel' . | grep -v -e '^\./scripts/init\.sh' -e '^\./tests/Unit/InitScriptTest\.php' -e '^\./KIT-FINDINGS\.md' -e '^\./docs/' || [ "$?" -eq 1 ])"
+LEFT="$(grep -rIn --exclude-dir=vendor --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.phpunit.cache --exclude-dir=.composer-cache -e 'zero-debt/laravel' -e '@OWNER' -e 'NiekNijland/zero-debt-laravel' . | grep -v -e '^\./scripts/init\.sh' -e '^\./tests/Unit/InitScriptTest\.php' -e '^\./KIT-FINDINGS\.md' -e '^\./docs/' || [ "$?" -eq 1 ])"
 if [ -n "$LEFT" ]; then
     printf '%s\n' "$LEFT" >&2
     fail "a placeholder is left in the files above"
 fi
 
-DEMO_LEFT="$(grep -rIn --exclude-dir=vendor --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=storage -E 'App\\Modules\\Notes|App\\Models\\Note([^A-Za-z]|$)|NotePermission|NoteStatus|notes:issue-token|DemoUserSeeder|api/v1/notes|app/Modules/Notes|NotePolicy|NoteFactory' . | grep -v -e '^\./scripts/init\.sh' -e '^\./tests/Unit/InitScriptTest\.php' -e '^\./KIT-FINDINGS\.md' -e '^\./coverage\.xml' || [ "$?" -eq 1 ])"
+DEMO_LEFT="$(grep -rIn --exclude-dir=vendor --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.phpunit.cache --exclude-dir=.composer-cache --exclude-dir=storage -E 'App\\Modules\\Notes|App\\Models\\Note([^A-Za-z]|$)|NotePermission|NoteStatus|notes:issue-token|DemoUserSeeder|api/v1/notes|app/Modules/Notes|NotePolicy|NoteFactory' . | grep -v -e '^\./scripts/init\.sh' -e '^\./scripts/init/' -e '^\./tests/Unit/InitScriptTest\.php' -e '^\./KIT-FINDINGS\.md' -e '^\./coverage\.xml' || [ "$?" -eq 1 ])"
 if [ -n "$DEMO_LEFT" ]; then
     printf '%s\n' "$DEMO_LEFT" >&2
     fail "a reference to the demo module is left in the files above"

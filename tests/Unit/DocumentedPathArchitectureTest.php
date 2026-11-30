@@ -9,7 +9,7 @@ use Tests\Support\SourceSandbox;
 
 uses()->group('arch');
 
-$roots = ['.github', 'app', 'bootstrap', 'config', 'database', 'docs', 'lang', 'routes', 'scripts', 'tests'];
+$roots = ['.bitbucket', '.github', '.gitlab', 'app', 'bootstrap', 'config', 'database', 'docs', 'lang', 'routes', 'scripts', 'tests'];
 $guides = ['AGENTS.md', 'docs/review-rubric.md'];
 
 dataset('guides that name a path that is gone', [

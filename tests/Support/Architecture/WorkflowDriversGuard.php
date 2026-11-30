@@ -10,8 +10,6 @@ use Tests\Support\Narrow;
 
 final readonly class WorkflowDriversGuard
 {
-    public const array RULES = ['drivers', 'mutation'];
-
     /**
      * @param array<string, string> $drivers the variables of the smoke job and the value each has: the production drivers of the stack under test
      */

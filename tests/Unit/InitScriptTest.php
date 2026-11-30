@@ -32,7 +32,7 @@ $template = static function (): string {
     foreach (RecursiveFiles::in($root) as $entry) {
         $path = mb_substr($entry->getPathname(), mb_strlen($root) + 1);
 
-        if (preg_match('#^(vendor/|node_modules/|storage/|\.git/|\.phpunit\.cache/|bootstrap/cache/|coverage\.xml$|\.env$)#', $path) !== 1) {
+        if (preg_match('#^(vendor/|node_modules/|storage/|\.git/|\.phpunit\.cache/|\.composer-cache/|bootstrap/cache/|coverage\.xml$|\.env$)#', $path) !== 1) {
             $copy[$path] = (string) file_get_contents($entry->getPathname());
         }
     }
@@ -64,6 +64,7 @@ dataset('arguments the script refuses', [
     'an owner that is a bot' => [['--name', 'acme', '--owner', '@renovate-bot'], 'looks like a bot'],
     'an owner that is the placeholder' => [['--name', 'acme', '--owner', '@OWNER'], 'is the placeholder'],
     'a vendor with a capital' => [['--name', 'acme', '--owner', '@me', '--vendor', 'Acme'], 'composer vendor'],
+    'a CI host it does not know' => [['--name', 'acme', '--owner', '@me', '--ci', 'svn'], 'is not github, gitlab or bitbucket'],
     'an argument it does not know' => [['--frobnicate'], 'unknown argument'],
 ]);
 
@@ -228,6 +229,85 @@ it('lists the demo module in a dry run and removes nothing', function () use ($t
             ->and($process->getOutput())->toContain('would set  routes/api.php')
             ->and(is_dir($root . '/app/Modules/Notes'))->toBeTrue()
             ->and(is_file($root . '/scripts/init.sh'))->toBeTrue();
+    } finally {
+        SourceSandbox::remove($root);
+    }
+});
+
+dataset('CI hosts other than GitHub', [
+    'GitLab' => ['gitlab', '.gitlab-ci.yml', '.gitlab/CODEOWNERS', '.gitlab/merge_request_templates/Default.md', 'GitlabPipeline', ['Github', 'Bitbucket']],
+    'Bitbucket' => ['bitbucket', 'bitbucket-pipelines.yml', 'CODEOWNERS', '.bitbucket/pull_request_template.md', 'BitbucketPipeline', ['Github', 'Gitlab']],
+]);
+
+it('keeps the pipeline of the chosen CI host with its guard, and removes the files of the other two', function (string $host, string $pipeline, string $owners, string $request, string $guard, array $others) use ($template, $init, $arguments): void {
+    $root = $template();
+
+    try {
+        $process = $init($root, ...$arguments, ...['--ci', $host]);
+        $remaining = [];
+
+        foreach (RecursiveFiles::in($root) as $entry) {
+            $remaining[mb_substr($entry->getPathname(), mb_strlen($root) + 1)] = (string) file_get_contents($entry->getPathname());
+        }
+
+        $names = array_map(basename(...), Narrow::strings(array_keys($remaining)));
+        $foreign = array_filter($names, static fn (string $name): bool => array_any(Narrow::strings($others), static fn (string $other): bool => str_starts_with($name, $other)));
+
+        expect($process->getExitCode())->toBe(0)
+            ->and($remaining[$pipeline])->toContain('postgres:18')
+            ->and($remaining[$pipeline])->not->toContain('DemoUserSeeder')
+            ->and($remaining[$pipeline])->not->toContain('api/v1/notes')
+            ->and($remaining[$pipeline])->toContain('scripts/checks.sh --part')
+            ->and($remaining[$owners])->toContain('/scripts/ @acme/platform')
+            ->and($remaining[$owners])->not->toContain('/ci/')
+            ->and($remaining[$request])->not->toBe('')
+            ->and($remaining['renovate.json'])->toContain('docker:pinDigests')
+            ->and($remaining['renovate.json'])->not->toContain('github')
+            ->and($remaining['docs/ci.md'])->toContain($pipeline)
+            ->and($remaining['docs/ci.md'])->not->toContain('github')
+            ->and($remaining['docs/kit-sync.md'])->toContain('manual')
+            ->and($remaining['docs/review-rubric.md'])->toContain($request)
+            ->and(array_filter(array_keys($remaining), static fn (string $path): bool => str_starts_with($path, '.github/') || str_starts_with($path, 'ci/')))->toBe([])
+            ->and(array_values($foreign))->toBe([])
+            ->and(array_filter($names, static fn (string $name): bool => str_starts_with($name, $guard)))->not->toBe([])
+            ->and($remaining['README.md'])->not->toContain('ci/')
+            ->and(is_file($root . '/scripts/init.sh'))->toBeFalse();
+    } finally {
+        SourceSandbox::remove($root);
+    }
+})->with('CI hosts other than GitHub');
+
+it('keeps GitHub when no host is given, and removes the pipelines of the other two hosts and their guards', function () use ($template, $init, $arguments): void {
+    $root = $template();
+
+    try {
+        $process = $init($root, ...$arguments);
+        $paths = [];
+
+        foreach (RecursiveFiles::in($root) as $entry) {
+            $paths[] = mb_substr($entry->getPathname(), mb_strlen($root) + 1);
+        }
+
+        expect($process->getExitCode())->toBe(0)
+            ->and(array_filter($paths, static fn (string $path): bool => str_starts_with($path, 'ci/') || preg_match('#(^|/)(Gitlab|Bitbucket)[A-Za-z]*\.php$#', $path) === 1))->toBe([])
+            ->and($paths)->toContain('.github/workflows/kit-checks.yml')
+            ->and($paths)->toContain('.github/CODEOWNERS');
+    } finally {
+        SourceSandbox::remove($root);
+    }
+});
+
+it('lists the pipeline of the chosen host in a dry run and moves nothing', function () use ($template, $init, $arguments): void {
+    $root = $template();
+
+    try {
+        $process = $init($root, '--dry-run', ...$arguments, ...['--ci', 'gitlab']);
+
+        expect($process->getExitCode())->toBe(0)
+            ->and($process->getOutput())->toContain('would set  .gitlab-ci.yml')
+            ->and($process->getOutput())->toContain('would move .github/CODEOWNERS to .gitlab/CODEOWNERS')
+            ->and(is_file($root . '/.github/CODEOWNERS'))->toBeTrue()
+            ->and(is_file($root . '/.gitlab-ci.yml'))->toBeFalse();
     } finally {
         SourceSandbox::remove($root);
     }

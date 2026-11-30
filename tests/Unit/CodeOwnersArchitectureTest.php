@@ -43,17 +43,19 @@ it('accepts a code-owners file that covers every guard file, wildcards and a tra
 
 it('reads the code-owners file of the repository and covers every file that carries the guards', function (): void {
     $root = dirname(__DIR__, 2);
-    $guarded = [];
+    $owners = Narrow::strings(array_values(array_filter(['.github/CODEOWNERS', '.gitlab/CODEOWNERS', 'CODEOWNERS'], static fn (string $file): bool => is_file($root . '/' . $file))))[0] ?? '';
+    $guarded = Narrow::strings(array_values(array_filter(['.gitlab-ci.yml', 'bitbucket-pipelines.yml'], static fn (string $file): bool => is_file($root . '/' . $file))));
 
-    foreach (['scripts', 'tests/Support/Architecture', '.github/workflows'] as $folder) {
+    foreach (array_filter(['scripts', 'tests/Support/Architecture', '.github/workflows', 'ci'], static fn (string $folder): bool => is_dir($root . '/' . $folder)) as $folder) {
         foreach (RecursiveFiles::in($root . '/' . $folder) as $file) {
             $guarded[] = mb_substr($file->getPathname(), mb_strlen($root) + 1);
         }
     }
 
     $thin = Narrow::strings(glob($root . '/tests/Unit/*ArchitectureTest.php'));
-    $guarded = [...$guarded, ...array_map(static fn (string $file): string => mb_substr($file, mb_strlen($root) + 1), $thin), '.github/CODEOWNERS', '.git-blame-ignore-revs', 'renovate.json', '.zero-debt-kit-version'];
+    $guarded = [...$guarded, ...array_map(static fn (string $file): string => mb_substr($file, mb_strlen($root) + 1), $thin), $owners, '.git-blame-ignore-revs', 'renovate.json', '.zero-debt-kit-version'];
 
     expect($guarded)->toContain('scripts/checks.sh')
-        ->and(new CodeOwnersGuard($root . '/.github/CODEOWNERS', $guarded)->violations())->toBe([]);
+        ->and($owners)->not->toBe('')
+        ->and(new CodeOwnersGuard($root . '/' . $owners, $guarded)->violations())->toBe([]);
 });

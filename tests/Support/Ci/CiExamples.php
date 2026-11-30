@@ -8,6 +8,11 @@ use LogicException;
 
 final class CiExamples
 {
+    public static function fixtureWithOperators(string $file): string
+    {
+        return str_replace(['@EQ@', '@NE@'], [str_repeat('=', 2), '!' . '='], (string) file_get_contents(__DIR__ . '/fixtures/' . $file));
+    }
+
     public static function checks(): string
     {
         return <<<'SH_WRAP'

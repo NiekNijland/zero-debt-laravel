@@ -1,0 +1,412 @@
+# The pipeline for Bitbucket Pipelines. Copy it to bitbucket-pipelines.yml (bash scripts/init.sh --ci bitbucket does it) and keep the other files of ci/ out of the project.
+# The same checks as .github/workflows/kit-checks.yml: one step per part of scripts/checks.sh (bash scripts/checks.sh --list-parts) on every
+# pull request with no condition, the same parts with --main on a push to the main branch, the tests with coverage held at the committed
+# floor, the mutation tests on the files a pull request changes, a smoke run on the production drivers, and a scheduled run.
+# A pull-request pipeline merges the destination branch into the checkout first, so HEAD is that merge and BITBUCKET_COMMIT is not:
+# the checks read HEAD, and CHECK_HEAD is never set here. To re-run a pull-request pipeline without a push, POST /pipelines with
+# pipeline_pullrequest_target. The scheduled pipeline is the custom pipeline "scheduled"; its schedule (once a day) is made under
+# Repository settings, Pipelines, Schedules by someone with admin rights. Settings on the host that this file cannot hold are listed in
+# docs/ci.md, "What the repository cannot hold".
+# The service database is reached at 127.0.0.1, the address Bitbucket gives every service of a step; the first script line of a step with
+# it waits for the port, because Bitbucket has no health check for a service.
+# The image is the official PHP image pinned by digest; every step installs the toolchain it needs. A project that builds its own image
+# (ci/ci-image.Dockerfile.example of the kit) replaces image and the setup lines with it, and keeps the digest.
+
+image: php:8.4-cli-bookworm@sha256:93a0fed307238c5645ccff9d4b87625bd5b96fdfa987e243dab531fd6140bac8
+
+clone:
+  depth: full
+
+definitions:
+  caches:
+    composer:
+      key:
+        files:
+          - composer.lock
+      path: .composer-cache
+  services:
+    database:
+      image: postgres:17
+      variables:
+        POSTGRES_USER: laravel
+        POSTGRES_PASSWORD: secret
+        POSTGRES_DB: laravel
+
+pipelines:
+  pull-requests:
+    '**':
+      - parallel:
+          - step:
+              name: Checks gate
+              max-time: 30
+              caches:
+                - composer
+              services:
+                - database
+              script:
+                - export CHECK_BASE="$BITBUCKET_PR_DESTINATION_BRANCH"
+                - |
+                  for i in $(seq 1 30); do (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null && break; sleep 2; done
+                  (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null
+                - |
+                  apt-get update -qq
+                  apt-get install -y -qq --no-install-recommends git unzip jq curl ca-certificates libpq-dev
+                  docker-php-ext-install -j"$(nproc)" pdo_pgsql pcntl > /dev/null
+                  pecl install pcov-1.0.12 > /dev/null && docker-php-ext-enable pcov
+                  curl -sSfL -o /usr/local/bin/composer https://getcomposer.org/download/2.9.8/composer.phar
+                  echo "59b2c50e10cafa0d8efc19ede9a326d782f096c674a26baf98cf042ce23de890  /usr/local/bin/composer" | sha256sum -c -
+                  chmod 0755 /usr/local/bin/composer
+                  export COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_NO_INTERACTION=1 COMPOSER_CACHE_DIR="$BITBUCKET_CLONE_DIR/.composer-cache"
+                - composer install --no-interaction --no-progress --prefer-dist
+                - bash scripts/checks.sh --part gate
+          - step:
+              name: Checks static
+              max-time: 30
+              caches:
+                - composer
+              services:
+                - database
+              script:
+                - export CHECK_BASE="$BITBUCKET_PR_DESTINATION_BRANCH"
+                - |
+                  for i in $(seq 1 30); do (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null && break; sleep 2; done
+                  (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null
+                - |
+                  apt-get update -qq
+                  apt-get install -y -qq --no-install-recommends git unzip jq curl ca-certificates libpq-dev
+                  docker-php-ext-install -j"$(nproc)" pdo_pgsql pcntl > /dev/null
+                  pecl install pcov-1.0.12 > /dev/null && docker-php-ext-enable pcov
+                  curl -sSfL -o /usr/local/bin/composer https://getcomposer.org/download/2.9.8/composer.phar
+                  echo "59b2c50e10cafa0d8efc19ede9a326d782f096c674a26baf98cf042ce23de890  /usr/local/bin/composer" | sha256sum -c -
+                  chmod 0755 /usr/local/bin/composer
+                  export COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_NO_INTERACTION=1 COMPOSER_CACHE_DIR="$BITBUCKET_CLONE_DIR/.composer-cache"
+                - composer install --no-interaction --no-progress --prefer-dist
+                - bash scripts/checks.sh --part static
+          - step:
+              name: Checks guards
+              max-time: 30
+              caches:
+                - composer
+              services:
+                - database
+              script:
+                - export CHECK_BASE="$BITBUCKET_PR_DESTINATION_BRANCH"
+                - |
+                  for i in $(seq 1 30); do (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null && break; sleep 2; done
+                  (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null
+                - |
+                  apt-get update -qq
+                  apt-get install -y -qq --no-install-recommends git unzip jq curl ca-certificates libpq-dev
+                  docker-php-ext-install -j"$(nproc)" pdo_pgsql pcntl > /dev/null
+                  pecl install pcov-1.0.12 > /dev/null && docker-php-ext-enable pcov
+                  curl -sSfL -o /usr/local/bin/composer https://getcomposer.org/download/2.9.8/composer.phar
+                  echo "59b2c50e10cafa0d8efc19ede9a326d782f096c674a26baf98cf042ce23de890  /usr/local/bin/composer" | sha256sum -c -
+                  chmod 0755 /usr/local/bin/composer
+                  export COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_NO_INTERACTION=1 COMPOSER_CACHE_DIR="$BITBUCKET_CLONE_DIR/.composer-cache"
+                - composer install --no-interaction --no-progress --prefer-dist
+                - bash scripts/checks.sh --part guards
+          - step:
+              name: Checks repo
+              max-time: 30
+              caches:
+                - composer
+              services:
+                - database
+              script:
+                - export CHECK_BASE="$BITBUCKET_PR_DESTINATION_BRANCH"
+                - |
+                  for i in $(seq 1 30); do (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null && break; sleep 2; done
+                  (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null
+                - |
+                  apt-get update -qq
+                  apt-get install -y -qq --no-install-recommends git unzip jq curl ca-certificates libpq-dev
+                  docker-php-ext-install -j"$(nproc)" pdo_pgsql pcntl > /dev/null
+                  pecl install pcov-1.0.12 > /dev/null && docker-php-ext-enable pcov
+                  curl -sSfL -o /usr/local/bin/composer https://getcomposer.org/download/2.9.8/composer.phar
+                  echo "59b2c50e10cafa0d8efc19ede9a326d782f096c674a26baf98cf042ce23de890  /usr/local/bin/composer" | sha256sum -c -
+                  chmod 0755 /usr/local/bin/composer
+                  export COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_NO_INTERACTION=1 COMPOSER_CACHE_DIR="$BITBUCKET_CLONE_DIR/.composer-cache"
+                - composer install --no-interaction --no-progress --prefer-dist
+                - |
+                  curl -sSfL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz"
+                  echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tgz" | sha256sum -c -
+                  tar -xzf gitleaks.tgz gitleaks
+                  install -m 0755 gitleaks /usr/local/bin/gitleaks
+                  rm gitleaks.tgz gitleaks
+                - bash scripts/checks.sh --part repo
+          - step:
+              name: Backend tests
+              max-time: 30
+              caches:
+                - composer
+              services:
+                - database
+              script:
+                - export CHECK_BASE="$BITBUCKET_PR_DESTINATION_BRANCH"
+                - |
+                  for i in $(seq 1 30); do (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null && break; sleep 2; done
+                  (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null
+                - |
+                  apt-get update -qq
+                  apt-get install -y -qq --no-install-recommends git unzip jq curl ca-certificates libpq-dev
+                  docker-php-ext-install -j"$(nproc)" pdo_pgsql pcntl > /dev/null
+                  pecl install pcov-1.0.12 > /dev/null && docker-php-ext-enable pcov
+                  curl -sSfL -o /usr/local/bin/composer https://getcomposer.org/download/2.9.8/composer.phar
+                  echo "59b2c50e10cafa0d8efc19ede9a326d782f096c674a26baf98cf042ce23de890  /usr/local/bin/composer" | sha256sum -c -
+                  chmod 0755 /usr/local/bin/composer
+                  export COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_NO_INTERACTION=1 COMPOSER_CACHE_DIR="$BITBUCKET_CLONE_DIR/.composer-cache"
+                - composer install --no-interaction --no-progress --prefer-dist
+                - composer test:unit
+          - step:
+              name: Mutation tests
+              max-time: 30
+              caches:
+                - composer
+              services:
+                - database
+              script:
+                - export CHECK_BASE="$BITBUCKET_PR_DESTINATION_BRANCH"
+                - |
+                  for i in $(seq 1 30); do (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null && break; sleep 2; done
+                  (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null
+                - |
+                  apt-get update -qq
+                  apt-get install -y -qq --no-install-recommends git unzip jq curl ca-certificates libpq-dev
+                  docker-php-ext-install -j"$(nproc)" pdo_pgsql pcntl > /dev/null
+                  pecl install pcov-1.0.12 > /dev/null && docker-php-ext-enable pcov
+                  curl -sSfL -o /usr/local/bin/composer https://getcomposer.org/download/2.9.8/composer.phar
+                  echo "59b2c50e10cafa0d8efc19ede9a326d782f096c674a26baf98cf042ce23de890  /usr/local/bin/composer" | sha256sum -c -
+                  chmod 0755 /usr/local/bin/composer
+                  export COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_NO_INTERACTION=1 COMPOSER_CACHE_DIR="$BITBUCKET_CLONE_DIR/.composer-cache"
+                - composer install --no-interaction --no-progress --prefer-dist
+                - bash scripts/mutation.sh --changed
+          - step:
+              name: Smoke
+              max-time: 20
+              caches:
+                - composer
+              services:
+                - database
+              script:
+                - |
+                  for i in $(seq 1 30); do (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null && break; sleep 2; done
+                  (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null
+                - |
+                  apt-get update -qq
+                  apt-get install -y -qq --no-install-recommends git unzip jq curl ca-certificates libpq-dev
+                  docker-php-ext-install -j"$(nproc)" pdo_pgsql pcntl > /dev/null
+                  pecl install pcov-1.0.12 > /dev/null && docker-php-ext-enable pcov
+                  curl -sSfL -o /usr/local/bin/composer https://getcomposer.org/download/2.9.8/composer.phar
+                  echo "59b2c50e10cafa0d8efc19ede9a326d782f096c674a26baf98cf042ce23de890  /usr/local/bin/composer" | sha256sum -c -
+                  chmod 0755 /usr/local/bin/composer
+                  export COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_NO_INTERACTION=1 COMPOSER_CACHE_DIR="$BITBUCKET_CLONE_DIR/.composer-cache"
+                - composer install --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader
+                - export APP_ENV=production APP_DEBUG=false APP_URL=http://127.0.0.1:8000 SMOKE_BASE_URL=http://127.0.0.1:8000
+                - export CACHE_STORE=database QUEUE_CONNECTION=database SESSION_DRIVER=database DB_CONNECTION=pgsql DB_HOST=127.0.0.1 DB_PORT=5432 DB_DATABASE=laravel DB_USERNAME=laravel DB_PASSWORD=secret
+                - export APP_KEY="$(php artisan key:generate --show)"
+                - php artisan migrate --force --seed
+                - APP_ENV=local php artisan db:seed --class=DemoUserSeeder --force
+                - php -S 127.0.0.1:8000 -t public public/index.php > server.log 2>&1 &
+                - curl -sS --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null "$SMOKE_BASE_URL/en/about"
+                - php artisan about --json | jq -e '.drivers.cache == "database" and .drivers.queue == "database" and .drivers.database == "pgsql" and .drivers.session == "database"'
+                - |
+                  body="$(curl -sS --fail-with-body "$SMOKE_BASE_URL/en/about")"
+                  echo "$body" | jq -e 'type == "object" and (.title | type == "string") and (.title | length > 0)'
+                - |
+                  status="$(curl -sS -o response.json -w '%{http_code}' -H 'Accept: application/json' "$SMOKE_BASE_URL/api/v1/notes")"
+                  test "$status" = 401
+                  jq -e '.message == "Unauthenticated."' response.json
+                - |
+                  curl -sS -D headers.txt -o /dev/null "$SMOKE_BASE_URL/en/about"
+                  grep -i '^x-ratelimit-limit: ' headers.txt
+                - |
+                  token="$(php artisan notes:issue-token demo@example.test --name=smoke)"
+                  status="$(curl -sS -o created.json -w '%{http_code}' -X POST -H "Authorization: Bearer $token" -H 'Accept: application/json' -H 'Content-Type: application/json' -d '{"title":"Smoke","body":"Written by the smoke run","status":"draft","pinned":false}' "$SMOKE_BASE_URL/api/v1/notes")"
+                  test "$status" = 201
+                  id="$(jq -re '.id' created.json)"
+                  curl -sS --fail-with-body -H "Authorization: Bearer $token" -H 'Accept: application/json' "$SMOKE_BASE_URL/api/v1/notes/$id" | jq -e '.title == "Smoke"'
+                  curl -sS --fail-with-body -H "Authorization: Bearer $token" -H 'Accept: application/json' "$SMOKE_BASE_URL/api/v1/notes" | jq -e --argjson id "$id" '.data | map(.id) | index($id) != null'
+  branches:
+    main:
+      - parallel:
+          - step:
+              name: Checks gate on the main branch
+              max-time: 30
+              caches:
+                - composer
+              services:
+                - database
+              script:
+                - |
+                  for i in $(seq 1 30); do (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null && break; sleep 2; done
+                  (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null
+                - |
+                  apt-get update -qq
+                  apt-get install -y -qq --no-install-recommends git unzip jq curl ca-certificates libpq-dev
+                  docker-php-ext-install -j"$(nproc)" pdo_pgsql pcntl > /dev/null
+                  pecl install pcov-1.0.12 > /dev/null && docker-php-ext-enable pcov
+                  curl -sSfL -o /usr/local/bin/composer https://getcomposer.org/download/2.9.8/composer.phar
+                  echo "59b2c50e10cafa0d8efc19ede9a326d782f096c674a26baf98cf042ce23de890  /usr/local/bin/composer" | sha256sum -c -
+                  chmod 0755 /usr/local/bin/composer
+                  export COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_NO_INTERACTION=1 COMPOSER_CACHE_DIR="$BITBUCKET_CLONE_DIR/.composer-cache"
+                - composer install --no-interaction --no-progress --prefer-dist
+                - bash scripts/checks.sh --main --part gate
+          - step:
+              name: Checks static on the main branch
+              max-time: 30
+              caches:
+                - composer
+              services:
+                - database
+              script:
+                - |
+                  for i in $(seq 1 30); do (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null && break; sleep 2; done
+                  (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null
+                - |
+                  apt-get update -qq
+                  apt-get install -y -qq --no-install-recommends git unzip jq curl ca-certificates libpq-dev
+                  docker-php-ext-install -j"$(nproc)" pdo_pgsql pcntl > /dev/null
+                  pecl install pcov-1.0.12 > /dev/null && docker-php-ext-enable pcov
+                  curl -sSfL -o /usr/local/bin/composer https://getcomposer.org/download/2.9.8/composer.phar
+                  echo "59b2c50e10cafa0d8efc19ede9a326d782f096c674a26baf98cf042ce23de890  /usr/local/bin/composer" | sha256sum -c -
+                  chmod 0755 /usr/local/bin/composer
+                  export COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_NO_INTERACTION=1 COMPOSER_CACHE_DIR="$BITBUCKET_CLONE_DIR/.composer-cache"
+                - composer install --no-interaction --no-progress --prefer-dist
+                - bash scripts/checks.sh --main --part static
+          - step:
+              name: Checks guards on the main branch
+              max-time: 30
+              caches:
+                - composer
+              services:
+                - database
+              script:
+                - |
+                  for i in $(seq 1 30); do (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null && break; sleep 2; done
+                  (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null
+                - |
+                  apt-get update -qq
+                  apt-get install -y -qq --no-install-recommends git unzip jq curl ca-certificates libpq-dev
+                  docker-php-ext-install -j"$(nproc)" pdo_pgsql pcntl > /dev/null
+                  pecl install pcov-1.0.12 > /dev/null && docker-php-ext-enable pcov
+                  curl -sSfL -o /usr/local/bin/composer https://getcomposer.org/download/2.9.8/composer.phar
+                  echo "59b2c50e10cafa0d8efc19ede9a326d782f096c674a26baf98cf042ce23de890  /usr/local/bin/composer" | sha256sum -c -
+                  chmod 0755 /usr/local/bin/composer
+                  export COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_NO_INTERACTION=1 COMPOSER_CACHE_DIR="$BITBUCKET_CLONE_DIR/.composer-cache"
+                - composer install --no-interaction --no-progress --prefer-dist
+                - bash scripts/checks.sh --main --part guards
+          - step:
+              name: Checks repo on the main branch
+              max-time: 30
+              caches:
+                - composer
+              services:
+                - database
+              script:
+                - |
+                  for i in $(seq 1 30); do (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null && break; sleep 2; done
+                  (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null
+                - |
+                  apt-get update -qq
+                  apt-get install -y -qq --no-install-recommends git unzip jq curl ca-certificates libpq-dev
+                  docker-php-ext-install -j"$(nproc)" pdo_pgsql pcntl > /dev/null
+                  pecl install pcov-1.0.12 > /dev/null && docker-php-ext-enable pcov
+                  curl -sSfL -o /usr/local/bin/composer https://getcomposer.org/download/2.9.8/composer.phar
+                  echo "59b2c50e10cafa0d8efc19ede9a326d782f096c674a26baf98cf042ce23de890  /usr/local/bin/composer" | sha256sum -c -
+                  chmod 0755 /usr/local/bin/composer
+                  export COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_NO_INTERACTION=1 COMPOSER_CACHE_DIR="$BITBUCKET_CLONE_DIR/.composer-cache"
+                - composer install --no-interaction --no-progress --prefer-dist
+                - bash scripts/checks.sh --main --part repo
+          - step:
+              name: Backend tests
+              max-time: 30
+              caches:
+                - composer
+              services:
+                - database
+              script:
+                - |
+                  for i in $(seq 1 30); do (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null && break; sleep 2; done
+                  (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null
+                - |
+                  apt-get update -qq
+                  apt-get install -y -qq --no-install-recommends git unzip jq curl ca-certificates libpq-dev
+                  docker-php-ext-install -j"$(nproc)" pdo_pgsql pcntl > /dev/null
+                  pecl install pcov-1.0.12 > /dev/null && docker-php-ext-enable pcov
+                  curl -sSfL -o /usr/local/bin/composer https://getcomposer.org/download/2.9.8/composer.phar
+                  echo "59b2c50e10cafa0d8efc19ede9a326d782f096c674a26baf98cf042ce23de890  /usr/local/bin/composer" | sha256sum -c -
+                  chmod 0755 /usr/local/bin/composer
+                  export COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_NO_INTERACTION=1 COMPOSER_CACHE_DIR="$BITBUCKET_CLONE_DIR/.composer-cache"
+                - composer install --no-interaction --no-progress --prefer-dist
+                - composer test:unit
+          - step:
+              name: Smoke
+              max-time: 20
+              caches:
+                - composer
+              services:
+                - database
+              script:
+                - |
+                  for i in $(seq 1 30); do (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null && break; sleep 2; done
+                  (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null
+                - |
+                  apt-get update -qq
+                  apt-get install -y -qq --no-install-recommends git unzip jq curl ca-certificates libpq-dev
+                  docker-php-ext-install -j"$(nproc)" pdo_pgsql pcntl > /dev/null
+                  pecl install pcov-1.0.12 > /dev/null && docker-php-ext-enable pcov
+                  curl -sSfL -o /usr/local/bin/composer https://getcomposer.org/download/2.9.8/composer.phar
+                  echo "59b2c50e10cafa0d8efc19ede9a326d782f096c674a26baf98cf042ce23de890  /usr/local/bin/composer" | sha256sum -c -
+                  chmod 0755 /usr/local/bin/composer
+                  export COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_NO_INTERACTION=1 COMPOSER_CACHE_DIR="$BITBUCKET_CLONE_DIR/.composer-cache"
+                - composer install --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader
+                - export APP_ENV=production APP_DEBUG=false APP_URL=http://127.0.0.1:8000 SMOKE_BASE_URL=http://127.0.0.1:8000
+                - export CACHE_STORE=database QUEUE_CONNECTION=database SESSION_DRIVER=database DB_CONNECTION=pgsql DB_HOST=127.0.0.1 DB_PORT=5432 DB_DATABASE=laravel DB_USERNAME=laravel DB_PASSWORD=secret
+                - export APP_KEY="$(php artisan key:generate --show)"
+                - php artisan migrate --force --seed
+                - APP_ENV=local php artisan db:seed --class=DemoUserSeeder --force
+                - php -S 127.0.0.1:8000 -t public public/index.php > server.log 2>&1 &
+                - curl -sS --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null "$SMOKE_BASE_URL/en/about"
+                - php artisan about --json | jq -e '.drivers.cache == "database" and .drivers.queue == "database" and .drivers.database == "pgsql" and .drivers.session == "database"'
+                - |
+                  body="$(curl -sS --fail-with-body "$SMOKE_BASE_URL/en/about")"
+                  echo "$body" | jq -e 'type == "object" and (.title | type == "string") and (.title | length > 0)'
+                - |
+                  status="$(curl -sS -o response.json -w '%{http_code}' -H 'Accept: application/json' "$SMOKE_BASE_URL/api/v1/notes")"
+                  test "$status" = 401
+                  jq -e '.message == "Unauthenticated."' response.json
+                - |
+                  curl -sS -D headers.txt -o /dev/null "$SMOKE_BASE_URL/en/about"
+                  grep -i '^x-ratelimit-limit: ' headers.txt
+                - |
+                  token="$(php artisan notes:issue-token demo@example.test --name=smoke)"
+                  status="$(curl -sS -o created.json -w '%{http_code}' -X POST -H "Authorization: Bearer $token" -H 'Accept: application/json' -H 'Content-Type: application/json' -d '{"title":"Smoke","body":"Written by the smoke run","status":"draft","pinned":false}' "$SMOKE_BASE_URL/api/v1/notes")"
+                  test "$status" = 201
+                  id="$(jq -re '.id' created.json)"
+                  curl -sS --fail-with-body -H "Authorization: Bearer $token" -H 'Accept: application/json' "$SMOKE_BASE_URL/api/v1/notes/$id" | jq -e '.title == "Smoke"'
+                  curl -sS --fail-with-body -H "Authorization: Bearer $token" -H 'Accept: application/json' "$SMOKE_BASE_URL/api/v1/notes" | jq -e --argjson id "$id" '.data | map(.id) | index($id) != null'
+  custom:
+    scheduled:
+      - step:
+          name: Scheduled
+          max-time: 60
+          caches:
+            - composer
+          services:
+            - database
+          script:
+            - |
+              for i in $(seq 1 30); do (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null && break; sleep 2; done
+              (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null
+            - |
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends git unzip jq curl ca-certificates libpq-dev
+              docker-php-ext-install -j"$(nproc)" pdo_pgsql pcntl > /dev/null
+              pecl install pcov-1.0.12 > /dev/null && docker-php-ext-enable pcov
+              curl -sSfL -o /usr/local/bin/composer https://getcomposer.org/download/2.9.8/composer.phar
+              echo "59b2c50e10cafa0d8efc19ede9a326d782f096c674a26baf98cf042ce23de890  /usr/local/bin/composer" | sha256sum -c -
+              chmod 0755 /usr/local/bin/composer
+              export COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_NO_INTERACTION=1 COMPOSER_CACHE_DIR="$BITBUCKET_CLONE_DIR/.composer-cache"
+            - composer install --no-interaction --no-progress --prefer-dist
+            - bash scripts/checks.sh --scheduled
+            - bash scripts/mutation.sh

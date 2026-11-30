@@ -114,7 +114,7 @@ it('accepts the analyser configs read together, and reads the files', function (
     }
 });
 
-$scriptsGuard = static fn (): ComposerScriptsGuard => new ComposerScriptsGuard(['test', 'test:lint', 'test:types', 'test:type-coverage', 'test:unit', 'lint'], 'test', 'bash scripts/checks.sh', ['test:lint', 'test:types', 'test:type-coverage'], 'lint', 'test:unit', ['extends', 'rangeStrategy', 'commitMessagePrefix', 'packageRules'], ['helpers:pinGitHubActionDigests']);
+$scriptsGuard = static fn (array $pins = ['helpers:pinGitHubActionDigests']): ComposerScriptsGuard => new ComposerScriptsGuard(['test', 'test:lint', 'test:types', 'test:type-coverage', 'test:unit', 'lint'], 'test', 'bash scripts/checks.sh', ['test:lint', 'test:types', 'test:type-coverage'], 'lint', 'test:unit', ['extends', 'rangeStrategy', 'commitMessagePrefix', 'packageRules'], Narrow::strings($pins));
 $scripted = static fn (string $name, mixed $value): array => ['scripts' => [...Narrow::map(CiExamples::composer()['scripts']), $name => $value]];
 
 dataset('task runners and bots that drift from the contract', [
@@ -179,7 +179,9 @@ it('keeps the pipeline, the checks script and the task runner as the contract sa
     $parts = new Process(['bash', 'scripts/checks.sh', '--list-parts'], $root)->mustRun();
     $image = preg_match('/^DATABASE_IMAGE="([^"]+)"/m', $config, $match) === 1 ? $match[1] : '';
     $base = preg_match('/^DEFAULT_BASE_BRANCH="([^"]+)"/m', $config, $branch) === 1 ? $branch[1] : '';
-    $workflows = array_map(static fn (string $file): string => (string) file_get_contents($file), Narrow::strings(glob($root . '/.github/workflows/*.yml')));
+    $pipelines = [...Narrow::strings(glob($root . '/.github/workflows/*.yml')), ...Narrow::strings(glob($root . '/ci/*.yml')), ...array_filter([$root . '/.gitlab-ci.yml', $root . '/bitbucket-pipelines.yml'], is_file(...))];
+    $workflows = array_map(static fn (string $file): string => (string) file_get_contents($file), $pipelines);
+    $pins = is_dir($root . '/.github/workflows') ? ['helpers:pinGitHubActionDigests'] : ['docker:pinDigests'];
     $composer = Narrow::map(json_decode((string) file_get_contents($root . '/composer.json'), true, flags: JSON_THROW_ON_ERROR));
     $bot = Narrow::map(json_decode((string) file_get_contents($root . '/renovate.json'), true, flags: JSON_THROW_ON_ERROR));
     $ratchets = (string) file_get_contents($root . '/scripts/ci-ratchets.sh');
@@ -192,6 +194,6 @@ it('keeps the pipeline, the checks script and the task runner as the contract sa
         ->and(new CiSafetyGuard($base, zeroWarnings: '')->inChecks($checks, $config))->toBe([])
         ->and($groupGuard($root . '/tests/Unit', [])->violations($checks))->toBe([])
         ->and($analyserGuard($folders, $includes)->violations([$root . '/phpstan.neon', $root . '/phpstan-tests.neon']))->toBe([])
-        ->and($scriptsGuard()->inProject($composer, $checks, $bot, $workflows))->toBe([])
+        ->and($scriptsGuard($pins)->inProject($composer, $checks, $bot, $workflows))->toBe([])
         ->and(new BlameRevisionsGuard($root)->violations($root . '/.git-blame-ignore-revs'))->toBe([]);
 });

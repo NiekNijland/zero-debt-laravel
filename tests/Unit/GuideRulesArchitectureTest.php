@@ -11,7 +11,6 @@ use Tests\Support\Architecture\GuardGroupGuard;
 use Tests\Support\Architecture\GuideRulesGuard;
 use Tests\Support\Architecture\OnePatternRubricGuard;
 use Tests\Support\Architecture\TaskFlagsGuard;
-use Tests\Support\Architecture\WorkflowDriversGuard;
 use Tests\Support\Narrow;
 use Tests\Support\SourceSandbox;
 
@@ -72,9 +71,11 @@ it('accepts words spread over two guides, other spacing and a table with its hea
 
 it('keeps the guide words of every rule of the CI guards', function (): void {
     $root = dirname(__DIR__, 2);
+    $present = static fn (string $guard): bool => is_file($root . '/tests/Support/Architecture/' . $guard . '.php');
     $rules = [
-        'github-workflow',
-        ...WorkflowDriversGuard::RULES,
+        ...($present('GithubWorkflowGuard') ? ['github-workflow', 'drivers', 'mutation'] : []),
+        ...($present('GitlabPipelineGuard') ? ['gitlab-pipeline'] : []),
+        ...($present('BitbucketPipelineGuard') ? ['bitbucket-pipeline'] : []),
         ...TaskFlagsGuard::RULES,
         ...CodeOwnersGuard::RULES,
         ...DocumentedPathGuard::RULES,

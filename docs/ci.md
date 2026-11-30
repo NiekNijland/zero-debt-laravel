@@ -2,6 +2,15 @@
 
 The pipeline is one workflow file of its own, `.github/workflows/kit-checks.yml`. A developer runs the same checks before a push with `bash scripts/checks.sh`, so the result in CI is the result on the machine. `tests/Unit/CiContractArchitectureTest.php` reads the workflow files, the checks script and the task runner scripts on every run, and the rules it pins are in `docs/guards/ci-contract.md`.
 
+## Other CI hosts
+
+The pipeline above is the GitHub Actions form. `ci/gitlab-ci.yml` and `ci/bitbucket-pipelines.yml` hold the same pipeline for GitLab CI and Bitbucket Pipelines, with the same runs and the same rules: one job or step per part of the checks script, no filter on the checks, an image or service pinned as the host allows, a time limit on every job, the production drivers in the smoke run, the mutation run on changes. `bash scripts/init.sh --ci gitlab` (or `bitbucket`) makes that file the project's pipeline (`.gitlab-ci.yml` or `bitbucket-pipelines.yml`), moves the code-owners file and the pull request template to where the host reads them, rewrites this guide, `docs/kit-sync.md` and `docs/guards/ci-contract.md` for the host, and removes the GitHub workflows and the guards of the two hosts that were not chosen. `tests/Unit/GitlabPipelineArchitectureTest.php` and `tests/Unit/BitbucketPipelineArchitectureTest.php` read the files and fail a pipeline that narrows a check, as the GitHub contract test does. The GitLab and Bitbucket files are proved by those tests and by running their setup and test commands in the pinned image on one machine; no run on the hosts themselves is proven. Without `--ci` the script keeps GitHub.
+
+The rules of the two files, each pinned by the guard that reads the file:
+
+- **GitLab.** One job per part of the checks script, as a matrix over `PART`. The image names a digest. Every job has an integer `timeout` in minutes. A suite runs once per trigger. The smoke job sets the production drivers.
+- **Bitbucket.** One step per part of the checks script, in a `parallel` block. The image names a digest. Every step has an integer `max-time` in minutes. A suite runs once per trigger. The smoke step sets the production drivers, and a step with the database waits for port 5432.
+
 ## The five runs
 
 | Run | When | What |

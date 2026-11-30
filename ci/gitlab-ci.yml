@@ -1,0 +1,200 @@
+# The pipeline for GitLab CI. Copy it to .gitlab-ci.yml (bash scripts/init.sh --ci gitlab does it) and keep the other files of ci/ out of the project.
+# The same checks as .github/workflows/kit-checks.yml: one job per part of scripts/checks.sh (bash scripts/checks.sh --list-parts) on every
+# merge request with no changes filter, the same parts with --main on a push to the default branch, the tests with coverage held at the
+# committed floor, the mutation tests on the files a merge request changes, a smoke run on the production drivers, and a scheduled run.
+# Merge requests from a fork are not supported: the target branch is not in the origin of a fork, so the base fetch fails.
+# "Pipelines must succeed" accepts a pipeline whose jobs were all skipped; the contract test asserts that the merge request pipeline
+# holds the checks job. Settings on the host that this file cannot hold are listed in docs/ci.md, "What the repository cannot hold".
+# The scheduled pipeline (once a day) is made under Build, Pipeline schedules by someone with maintainer rights.
+# The image is the official PHP image pinned by digest; every job installs the toolchain it needs with the setup list below. A project that
+# builds its own image (ci/ci-image.Dockerfile.example of the kit) replaces image and the setup list with it, and keeps the digest.
+
+image: php:8.4-cli-bookworm@sha256:93a0fed307238c5645ccff9d4b87625bd5b96fdfa987e243dab531fd6140bac8
+
+variables:
+  GIT_DEPTH: "0"
+  COMPOSER_CACHE_DIR: $CI_PROJECT_DIR/.composer-cache
+  COMPOSER_ALLOW_SUPERUSER: "1"
+  COMPOSER_NO_INTERACTION: "1"
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+stages:
+  - verify
+
+cache:
+  key:
+    files:
+      - composer.lock
+  paths:
+    - .composer-cache/
+
+.php-setup: &php-setup
+  - apt-get update -qq
+  - apt-get install -y -qq --no-install-recommends git unzip jq curl ca-certificates libpq-dev
+  - docker-php-ext-install -j"$(nproc)" pdo_pgsql pcntl > /dev/null
+  - pecl install pcov-1.0.12 > /dev/null && docker-php-ext-enable pcov
+  - curl -sSfL -o /usr/local/bin/composer https://getcomposer.org/download/2.9.8/composer.phar
+  - echo "59b2c50e10cafa0d8efc19ede9a326d782f096c674a26baf98cf042ce23de890  /usr/local/bin/composer" | sha256sum -c -
+  - chmod 0755 /usr/local/bin/composer
+
+.gitleaks-setup: &gitleaks-setup
+  - curl -sSfL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz"
+  - echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tgz" | sha256sum -c -
+  - tar -xzf gitleaks.tgz gitleaks
+  - install -m 0755 gitleaks /usr/local/bin/gitleaks
+  - rm gitleaks.tgz gitleaks
+
+.database-service: &database-service
+  - name: postgres:17
+    alias: database
+
+checks:
+  stage: verify
+  interruptible: true
+  timeout: 30 minutes
+  parallel:
+    matrix:
+      - PART: [gate, static, guards, repo]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  variables:
+    CHECK_BASE: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME
+    CHECK_HEAD: $CI_COMMIT_SHA
+    DB_HOST: database
+    POSTGRES_USER: laravel
+    POSTGRES_PASSWORD: secret
+    POSTGRES_DB: laravel
+  services: *database-service
+  script:
+    - *php-setup
+    - composer install --no-interaction --no-progress --prefer-dist
+    - *gitleaks-setup
+    - bash scripts/checks.sh --part $PART
+
+checks-main:
+  stage: verify
+  timeout: 30 minutes
+  parallel:
+    matrix:
+      - PART: [gate, static, guards, repo]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  variables:
+    DB_HOST: database
+    POSTGRES_USER: laravel
+    POSTGRES_PASSWORD: secret
+    POSTGRES_DB: laravel
+  services: *database-service
+  script:
+    - *php-setup
+    - composer install --no-interaction --no-progress --prefer-dist
+    - bash scripts/checks.sh --main --part $PART
+
+backend-tests:
+  stage: verify
+  interruptible: true
+  timeout: 30 minutes
+  variables:
+    CHECK_BASE: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME
+    DB_HOST: database
+    POSTGRES_USER: laravel
+    POSTGRES_PASSWORD: secret
+    POSTGRES_DB: laravel
+  services: *database-service
+  rules:
+    - if: $CI_PIPELINE_SOURCE != "schedule"
+  script:
+    - *php-setup
+    - composer install --no-interaction --no-progress --prefer-dist
+    - composer test:unit
+
+mutation:
+  stage: verify
+  interruptible: true
+  timeout: 30 minutes
+  variables:
+    CHECK_BASE: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME
+    DB_HOST: database
+    POSTGRES_USER: laravel
+    POSTGRES_PASSWORD: secret
+    POSTGRES_DB: laravel
+  services: *database-service
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - *php-setup
+    - composer install --no-interaction --no-progress --prefer-dist
+    - bash scripts/mutation.sh --changed
+
+smoke:
+  stage: verify
+  interruptible: true
+  timeout: 20 minutes
+  variables:
+    APP_ENV: production
+    APP_DEBUG: "false"
+    APP_URL: http://127.0.0.1:8000
+    CACHE_STORE: database
+    QUEUE_CONNECTION: database
+    SESSION_DRIVER: database
+    DB_CONNECTION: pgsql
+    DB_HOST: database
+    DB_PORT: "5432"
+    DB_DATABASE: laravel
+    DB_USERNAME: laravel
+    DB_PASSWORD: secret
+    POSTGRES_USER: laravel
+    POSTGRES_PASSWORD: secret
+    POSTGRES_DB: laravel
+    SMOKE_BASE_URL: http://127.0.0.1:8000
+  services: *database-service
+  rules:
+    - if: $CI_PIPELINE_SOURCE != "schedule"
+  script:
+    - *php-setup
+    - composer install --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader
+    - export APP_KEY="$(php artisan key:generate --show)"
+    - php artisan migrate --force --seed
+    - APP_ENV=local php artisan db:seed --class=DemoUserSeeder --force
+    - php -S 127.0.0.1:8000 -t public public/index.php > server.log 2>&1 &
+    - curl -sS --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null "$SMOKE_BASE_URL/en/about"
+    - php artisan about --json | jq -e '.drivers.cache == "database" and .drivers.queue == "database" and .drivers.database == "pgsql" and .drivers.session == "database"'
+    - |
+      body="$(curl -sS --fail-with-body "$SMOKE_BASE_URL/en/about")"
+      echo "$body" | jq -e 'type == "object" and (.title | type == "string") and (.title | length > 0)'
+    - |
+      status="$(curl -sS -o response.json -w '%{http_code}' -H 'Accept: application/json' "$SMOKE_BASE_URL/api/v1/notes")"
+      test "$status" = 401
+      jq -e '.message == "Unauthenticated."' response.json
+    - |
+      curl -sS -D headers.txt -o /dev/null "$SMOKE_BASE_URL/en/about"
+      grep -i '^x-ratelimit-limit: ' headers.txt
+    - |
+      token="$(php artisan notes:issue-token demo@example.test --name=smoke)"
+      status="$(curl -sS -o created.json -w '%{http_code}' -X POST -H "Authorization: Bearer $token" -H 'Accept: application/json' -H 'Content-Type: application/json' -d '{"title":"Smoke","body":"Written by the smoke run","status":"draft","pinned":false}' "$SMOKE_BASE_URL/api/v1/notes")"
+      test "$status" = 201
+      id="$(jq -re '.id' created.json)"
+      curl -sS --fail-with-body -H "Authorization: Bearer $token" -H 'Accept: application/json' "$SMOKE_BASE_URL/api/v1/notes/$id" | jq -e '.title == "Smoke"'
+      curl -sS --fail-with-body -H "Authorization: Bearer $token" -H 'Accept: application/json' "$SMOKE_BASE_URL/api/v1/notes" | jq -e --argjson id "$id" '.data | map(.id) | index($id) != null'
+
+scheduled:
+  stage: verify
+  timeout: 60 minutes
+  variables:
+    DB_HOST: database
+    POSTGRES_USER: laravel
+    POSTGRES_PASSWORD: secret
+    POSTGRES_DB: laravel
+  services: *database-service
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+  script:
+    - *php-setup
+    - composer install --no-interaction --no-progress --prefer-dist
+    - bash scripts/checks.sh --scheduled
+    - bash scripts/mutation.sh
