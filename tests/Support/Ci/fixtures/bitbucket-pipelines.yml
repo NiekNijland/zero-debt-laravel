@@ -194,10 +194,10 @@ pipelines:
                 - php artisan migrate --force --seed
                 - php -S 127.0.0.1:8000 -t public public/index.php > server.log 2>&1 &
                 - curl -sS --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null "$SMOKE_BASE_URL/en/about"
-                - php artisan about --json | jq -e '.drivers.cache == "database" and .drivers.queue == "database" and .drivers.database == "pgsql" and .drivers.session == "database"'
+                - php artisan about --json | jq -e '.drivers.cache @EQ@ "database" and .drivers.queue @EQ@ "database" and .drivers.database @EQ@ "pgsql" and .drivers.session @EQ@ "database"'
                 - |
                   body="$(curl -sS --fail-with-body "$SMOKE_BASE_URL/en/about")"
-                  echo "$body" | jq -e 'type == "object" and (.title | type == "string") and (.title | length > 0)'
+                  echo "$body" | jq -e 'type @EQ@ "object" and (.title | type @EQ@ "string") and (.title | length > 0)'
                 - |
                   curl -sS -D headers.txt -o /dev/null "$SMOKE_BASE_URL/en/about"
                   grep -i '^x-ratelimit-limit: ' headers.txt
@@ -341,10 +341,10 @@ pipelines:
                 - php artisan migrate --force --seed
                 - php -S 127.0.0.1:8000 -t public public/index.php > server.log 2>&1 &
                 - curl -sS --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null "$SMOKE_BASE_URL/en/about"
-                - php artisan about --json | jq -e '.drivers.cache == "database" and .drivers.queue == "database" and .drivers.database == "pgsql" and .drivers.session == "database"'
+                - php artisan about --json | jq -e '.drivers.cache @EQ@ "database" and .drivers.queue @EQ@ "database" and .drivers.database @EQ@ "pgsql" and .drivers.session @EQ@ "database"'
                 - |
                   body="$(curl -sS --fail-with-body "$SMOKE_BASE_URL/en/about")"
-                  echo "$body" | jq -e 'type == "object" and (.title | type == "string") and (.title | length > 0)'
+                  echo "$body" | jq -e 'type @EQ@ "object" and (.title | type @EQ@ "string") and (.title | length > 0)'
                 - |
                   curl -sS -D headers.txt -o /dev/null "$SMOKE_BASE_URL/en/about"
                   grep -i '^x-ratelimit-limit: ' headers.txt

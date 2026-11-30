@@ -4,7 +4,7 @@ Problems found in the zero-debt kit while building this starter, checked against
 
 ## Open
 
-None.
+1. The row `loose-comparisons` counts text, not PHP. Its grep runs over every tracked file under `@SOURCE_PATHS` and `@TEST_PATHS`, so a YAML fixture of a CI pipeline (`tests/Support/Ci/fixtures/gitlab-ci.yml`, the kit's `ci/gitlab-ci.yml` with its `if: $CI_PIPELINE_SOURCE == "schedule"` rules and `jq -e '.a == "b"'` calls), a shell snippet in a test string and a regex that matches a pipeline condition all count as a loose comparison. Reproduction: in a repository at the kit's gate, add `tests/Support/Ci/fixtures/x.yml` holding `- if: $CI_PIPELINE_SOURCE == "schedule"`, commit it, run `bash scripts/ci-ratchets.sh`: `loose-comparisons down 0 1 +1 FAILS`. The fix here is on the starter's side (the fixtures carry `@EQ@` and `@NE@`, built at run time by `CiExamples::fixtureWithOperators`, and the two guard regexes use `[!]=` and `={2}`). The kit's row could count only the files of `SOURCE_EXTENSIONS` (as `strict-types-missing` does with its `without` form), or exclude `:(exclude)*.yml`, so a project that keeps a pipeline fixture does not rewrite it.
 
 ## Resolved in kit 425621c
 

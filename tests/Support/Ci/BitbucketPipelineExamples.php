@@ -12,7 +12,7 @@ final class BitbucketPipelineExamples
 
     public static function pipeline(): string
     {
-        return (string) file_get_contents(__DIR__ . '/fixtures/bitbucket-pipelines.yml');
+        return CiExamples::fixtureWithOperators('bitbucket-pipelines.yml');
     }
 
     public static function guard(string $pipelineFile = '', string $checksScript = ''): BitbucketPipelineGuard

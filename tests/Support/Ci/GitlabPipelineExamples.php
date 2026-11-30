@@ -12,7 +12,22 @@ final class GitlabPipelineExamples
 
     public static function pipeline(): string
     {
-        return (string) file_get_contents(__DIR__ . '/fixtures/gitlab-ci.yml');
+        return CiExamples::fixtureWithOperators('gitlab-ci.yml');
+    }
+
+    public static function condition(string $event, bool $equal = true): string
+    {
+        return '$CI_PIPELINE_SOURCE ' . ($equal ? str_repeat('=', 2) : '!' . '=') . ' "' . $event . '"';
+    }
+
+    public static function rule(string $event): string
+    {
+        return '    - if: ' . self::condition($event) . "\n";
+    }
+
+    public static function pushRule(): string
+    {
+        return '    - if: ' . self::condition('push') . ' && $CI_COMMIT_BRANCH ' . str_repeat('=', 2) . " \$CI_DEFAULT_BRANCH\n";
     }
 
     public static function guard(string $pipelineFile = '', string $checksScript = ''): GitlabPipelineGuard

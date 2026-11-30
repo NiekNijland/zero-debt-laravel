@@ -315,11 +315,13 @@ final readonly class GitlabPipelineGuard
         return array_any($rules, static function (array $rule) use ($event): bool {
             $condition = YamlNode::text($rule['if'] ?? '');
 
-            if (preg_match('/\$CI_PIPELINE_SOURCE !\x3D "(\w+)"/', $condition, $match) === 1) {
+            if (preg_match('/\$CI_PIPELINE_SOURCE [!]= "(\w+)"/', $condition, $match) === 1) {
                 return $match[1] !== $event;
             }
 
-            return ! array_any(self::EVENTS, static fn (string $other): bool => str_contains($condition, "=\x3D \"" . $other . '"')) || str_contains($condition, "=\x3D \"" . $event . '"');
+            $equals = static fn (string $name): bool => preg_match('/={2} "' . preg_quote($name, '/') . '"/', $condition) === 1;
+
+            return ! array_any(self::EVENTS, $equals(...)) || $equals($event);
         });
     }
 

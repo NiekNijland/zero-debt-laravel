@@ -9,9 +9,9 @@ variables:
 
 workflow:
   rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_PIPELINE_SOURCE == "schedule"
-    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE @EQ@ "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE @EQ@ "schedule"
+    - if: $CI_PIPELINE_SOURCE @EQ@ "push" && $CI_COMMIT_BRANCH @EQ@ $CI_DEFAULT_BRANCH
 
 stages:
   - verify
@@ -51,7 +51,7 @@ checks:
     matrix:
       - PART: [gate, static, guards, repo]
   rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE @EQ@ "merge_request_event"
   variables:
     CHECK_BASE: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME
     CHECK_HEAD: $CI_COMMIT_SHA
@@ -73,7 +73,7 @@ checks-main:
     matrix:
       - PART: [gate, static, guards, repo]
   rules:
-    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE @EQ@ "push" && $CI_COMMIT_BRANCH @EQ@ $CI_DEFAULT_BRANCH
   variables:
     DB_HOST: database
     POSTGRES_USER: laravel
@@ -97,7 +97,7 @@ backend-tests:
     POSTGRES_DB: laravel
   services: *database-service
   rules:
-    - if: $CI_PIPELINE_SOURCE != "schedule"
+    - if: $CI_PIPELINE_SOURCE @NE@ "schedule"
   script:
     - *php-setup
     - composer install --no-interaction --no-progress --prefer-dist
@@ -115,7 +115,7 @@ mutation:
     POSTGRES_DB: laravel
   services: *database-service
   rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE @EQ@ "merge_request_event"
   script:
     - *php-setup
     - composer install --no-interaction --no-progress --prefer-dist
@@ -144,7 +144,7 @@ smoke:
     SMOKE_BASE_URL: http://127.0.0.1:8000
   services: *database-service
   rules:
-    - if: $CI_PIPELINE_SOURCE != "schedule"
+    - if: $CI_PIPELINE_SOURCE @NE@ "schedule"
   script:
     - *php-setup
     - composer install --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader
@@ -152,10 +152,10 @@ smoke:
     - php artisan migrate --force --seed
     - php -S 127.0.0.1:8000 -t public public/index.php > server.log 2>&1 &
     - curl -sS --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null "$SMOKE_BASE_URL/en/about"
-    - php artisan about --json | jq -e '.drivers.cache == "database" and .drivers.queue == "database" and .drivers.database == "pgsql" and .drivers.session == "database"'
+    - php artisan about --json | jq -e '.drivers.cache @EQ@ "database" and .drivers.queue @EQ@ "database" and .drivers.database @EQ@ "pgsql" and .drivers.session @EQ@ "database"'
     - |
       body="$(curl -sS --fail-with-body "$SMOKE_BASE_URL/en/about")"
-      echo "$body" | jq -e 'type == "object" and (.title | type == "string") and (.title | length > 0)'
+      echo "$body" | jq -e 'type @EQ@ "object" and (.title | type @EQ@ "string") and (.title | length > 0)'
     - |
       curl -sS -D headers.txt -o /dev/null "$SMOKE_BASE_URL/en/about"
       grep -i '^x-ratelimit-limit: ' headers.txt
@@ -169,7 +169,7 @@ scheduled:
     POSTGRES_DB: laravel
   services: *database-service
   rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE @EQ@ "schedule"
   script:
     - *php-setup
     - composer install --no-interaction --no-progress --prefer-dist
