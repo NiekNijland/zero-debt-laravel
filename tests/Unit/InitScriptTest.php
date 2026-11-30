@@ -190,7 +190,7 @@ it('removes the demo module Notes and every reference to it, so the project star
 
         $leftovers = array_keys(array_filter(
             $remaining,
-            static fn (string $contents, string $path): bool => $path !== 'KIT-FINDINGS.md' && preg_match('#App\\\\Modules\\\\Notes|App\\\\Models\\\\Note([^A-Za-z]|$)|NotePermission|NoteStatus|NotePolicy|NoteFactory|notes:issue-token|DemoUserSeeder|api/v1/notes|app/Modules/Notes|Api/Note/|notes\.(index|store|show|update|destroy)#', $contents) === 1,
+            static fn (string $contents, string $path): bool => preg_match('#App\\\\Modules\\\\Notes|App\\\\Models\\\\Note([^A-Za-z]|$)|NotePermission|NoteStatus|NotePolicy|NoteFactory|notes:issue-token|DemoUserSeeder|api/v1/notes|app/Modules/Notes|Api/Note/|notes\.(index|store|show|update|destroy)#', $contents) === 1,
             ARRAY_FILTER_USE_BOTH,
         ));
         $gone = ['app/Modules/Notes', 'app/Http/Controllers/Api', 'app/Http/Requests/Api', 'app/Policies/NotePolicy.php', 'app/Http/Requests/ApiRequest.php', 'tests/Unit/ApiRequestArchitectureTest.php', 'tests/Feature/Http/Requests/ApiRequestTest.php', 'app/Models/Note.php', 'config/notes.php', 'database/factories/NoteFactory.php', 'database/seeders/DemoUserSeeder.php', 'database/migrations/2026_11_26_140000_create_notes_table.php', 'tests/Feature/Modules/Notes', 'tests/Unit/Modules/Notes', 'tests/Feature/Policies', 'tests/Feature/Models/NoteTest.php', 'scripts/init', 'scripts/init.sh'];

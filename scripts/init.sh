@@ -347,13 +347,13 @@ cat "$tmp" > README.md
 rm -f "$tmp"
 echo "  set        README.md: init block and badges removed"
 
-LEFT="$(grep -rIn --exclude-dir=vendor --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.phpunit.cache --exclude-dir=.composer-cache -e 'zero-debt/laravel' -e '@OWNER' -e 'NiekNijland/zero-debt-laravel' . | grep -v -e '^\./scripts/init\.sh' -e '^\./tests/Unit/InitScriptTest\.php' -e '^\./KIT-FINDINGS\.md' -e '^\./docs/' || [ "$?" -eq 1 ])"
+LEFT="$(grep -rIn --exclude-dir=vendor --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.phpunit.cache --exclude-dir=.composer-cache -e 'zero-debt/laravel' -e '@OWNER' -e 'NiekNijland/zero-debt-laravel' . | grep -v -e '^\./scripts/init\.sh' -e '^\./tests/Unit/InitScriptTest\.php' -e '^\./docs/' || [ "$?" -eq 1 ])"
 if [ -n "$LEFT" ]; then
     printf '%s\n' "$LEFT" >&2
     fail "a placeholder is left in the files above"
 fi
 
-DEMO_LEFT="$(grep -rIn --exclude-dir=vendor --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.phpunit.cache --exclude-dir=.composer-cache --exclude-dir=storage -E 'App\\Modules\\Notes|App\\Models\\Note([^A-Za-z]|$)|NotePermission|NoteStatus|notes:issue-token|DemoUserSeeder|api/v1/notes|app/Modules/Notes|NotePolicy|NoteFactory' . | grep -v -e '^\./scripts/init\.sh' -e '^\./scripts/init/' -e '^\./tests/Unit/InitScriptTest\.php' -e '^\./KIT-FINDINGS\.md' -e '^\./coverage\.xml' || [ "$?" -eq 1 ])"
+DEMO_LEFT="$(grep -rIn --exclude-dir=vendor --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.phpunit.cache --exclude-dir=.composer-cache --exclude-dir=storage -E 'App\\Modules\\Notes|App\\Models\\Note([^A-Za-z]|$)|NotePermission|NoteStatus|notes:issue-token|DemoUserSeeder|api/v1/notes|app/Modules/Notes|NotePolicy|NoteFactory' . | grep -v -e '^\./scripts/init\.sh' -e '^\./scripts/init/' -e '^\./tests/Unit/InitScriptTest\.php' -e '^\./coverage\.xml' || [ "$?" -eq 1 ])"
 if [ -n "$DEMO_LEFT" ]; then
     printf '%s\n' "$DEMO_LEFT" >&2
     fail "a reference to the demo module is left in the files above"
