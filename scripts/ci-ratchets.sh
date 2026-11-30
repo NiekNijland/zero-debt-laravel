@@ -8,7 +8,7 @@ SOURCE_PATHS="app,bootstrap,config,database,routes,lang"
 TEST_PATHS="tests"
 # The test folders whose tests are written in the backend's test framework: the row test-skip counts there.
 TEST_SKIP_PATHS="tests"
-FRONTEND_PATHS="resources/js,vite.config.ts,vitest.setup.ts"
+FRONTEND_PATHS="resources/js,vite.config.ts,vitest.config.ts,vitest.setup.ts"
 # Codemods live in tools/codemods and project scripts written in a source language (scripts/<name>.mjs) are named here: no row counts them.
 UNCOUNTED_PATHS="public,rector.php,composer-unused.php?,tools/eslint,eslint.config.js,resources/views"
 SOURCE_EXTENSIONS="php,js,jsx,mjs,cjs,ts,tsx,mts,cts,vue"
