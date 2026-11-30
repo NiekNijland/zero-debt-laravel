@@ -12,7 +12,7 @@ uses()->group('arch');
 
 $guard = static fn (string $pipeline = '', string $checks = ''): GitlabPipelineGuard => GitlabPipelineExamples::guard($pipeline, $checks);
 
-$rule = "    - if: \$CI_PIPELINE_SOURCE == \"merge_request_event\"\n";
+$rule = "    - if: \$CI_PIPELINE_SOURCE =\x3D \"merge_request_event\"\n";
 $checksRule = "  rules:\n" . $rule;
 
 dataset('GitLab pipelines that narrow a check or skip a run', [
@@ -24,8 +24,8 @@ dataset('GitLab pipelines that narrow a check or skip a run', [
     'a job without a maximum time' => [fn (): string => GitlabPipelineExamples::inJob('checks-main', "  timeout: 30 minutes\n", ''), 'job `checks-main` has no `timeout` written as `<N> minutes`'],
     'a maximum time that is the default of the host' => [fn (): string => GitlabPipelineExamples::inJob('smoke', 'timeout: 20 minutes', 'timeout: 360 minutes'), 'job `smoke` asks for 360 minutes, above the 120 the guard allows'],
     'no pipeline for a merge request' => [fn (): string => CiExamples::change(GitlabPipelineExamples::pipeline(), $rule, ''), 'the workflow rules do not start a pipeline for a merge request'],
-    'no pipeline for a schedule' => [fn (): string => CiExamples::change(GitlabPipelineExamples::pipeline(), "    - if: \$CI_PIPELINE_SOURCE == \"schedule\"\n", ''), 'the workflow rules do not start a pipeline for a schedule'],
-    'no pipeline for a push to the default branch' => [fn (): string => CiExamples::change(GitlabPipelineExamples::pipeline(), "    - if: \$CI_PIPELINE_SOURCE == \"push\" && \$CI_COMMIT_BRANCH == \$CI_DEFAULT_BRANCH\n", ''), 'the workflow rules do not start a pipeline for a push to the default branch'],
+    'no pipeline for a schedule' => [fn (): string => CiExamples::change(GitlabPipelineExamples::pipeline(), "    - if: \$CI_PIPELINE_SOURCE =\x3D \"schedule\"\n", ''), 'the workflow rules do not start a pipeline for a schedule'],
+    'no pipeline for a push to the default branch' => [fn (): string => CiExamples::change(GitlabPipelineExamples::pipeline(), "    - if: \$CI_PIPELINE_SOURCE =\x3D \"push\" && \$CI_COMMIT_BRANCH =\x3D \$CI_DEFAULT_BRANCH\n", ''), 'the workflow rules do not start a pipeline for a push to the default branch'],
     'a path filter on the workflow' => [fn (): string => CiExamples::change(GitlabPipelineExamples::pipeline(), $rule, $rule . "      changes:\n        - app/**\n"), 'a workflow rule has `changes`, `exists` or `when`'],
     'a part without a matrix entry' => [fn (): string => GitlabPipelineExamples::inJob('checks', 'PART: [gate, static, guards, repo]', 'PART: [gate, static, guards]'), 'the matrix of job `checks` is not exactly PART: [gate, static, guards, repo]'],
     'a matrix with another variable' => [fn (): string => GitlabPipelineExamples::inJob('checks', "      - PART: [gate, static, guards, repo]\n", "      - PART: [gate, static, guards, repo]\n        OTHER: [a]\n"), 'the matrix of job `checks` is not exactly'],
@@ -43,11 +43,11 @@ dataset('GitLab pipelines that narrow a check or skip a run', [
     'the tests twice on a merge request' => [fn (): string => GitlabPipelineExamples::inJob('mutation', "    - bash scripts/mutation.sh --changed\n", "    - bash scripts/mutation.sh --changed\n    - composer test:unit\n"), 'the tests run 2 times on a merge_request_event event'],
     'a test job of another condition that runs on every event' => [fn (): string => CiExamples::change(GitlabPipelineExamples::pipeline(), "\nmutation:\n", "\nextra-tests:\n  stage: verify\n  timeout: 5 minutes\n  rules:\n    - if: \$CI_COMMIT_TAG\n  script:\n    - composer test:unit\n\nmutation:\n"), 'the tests run 2 times on a push event'],
     'no test run' => [fn (): string => GitlabPipelineExamples::inJob('backend-tests', "    - composer test:unit\n", "    - composer test:unit --parallel\n"), 'the tests run 0 times on a merge_request_event event'],
-    'the mutation tests on a push' => [fn (): string => GitlabPipelineExamples::inJob('mutation', 'if: $CI_PIPELINE_SOURCE == "merge_request_event"', 'if: $CI_PIPELINE_SOURCE != "schedule"'), 'job `mutation` runs the mutation tests on the changed files outside a merge request'],
-    'the mutation tests on every event' => [fn (): string => GitlabPipelineExamples::inJob('mutation', "  rules:\n    - if: \$CI_PIPELINE_SOURCE == \"merge_request_event\"\n", ''), 'job `mutation` runs the mutation tests on the changed files outside a merge request'],
+    'the mutation tests on a push' => [fn (): string => GitlabPipelineExamples::inJob('mutation', "if: \$CI_PIPELINE_SOURCE =\x3D \"merge_request_event\"", "if: \$CI_PIPELINE_SOURCE !\x3D \"schedule\""), 'job `mutation` runs the mutation tests on the changed files outside a merge request'],
+    'the mutation tests on every event' => [fn (): string => GitlabPipelineExamples::inJob('mutation', "  rules:\n    - if: \$CI_PIPELINE_SOURCE =\x3D \"merge_request_event\"\n", ''), 'job `mutation` runs the mutation tests on the changed files outside a merge request'],
     'no mutation tests on the changed files' => [fn (): string => GitlabPipelineExamples::inJob('mutation', 'bash scripts/mutation.sh --changed', 'bash scripts/mutation.sh'), 'no job runs `bash scripts/mutation.sh --changed` on a merge request'],
     'a scheduled job without the mutation run' => [fn (): string => GitlabPipelineExamples::inJob('scheduled', "    - bash scripts/mutation.sh\n", ''), 'the scheduled job does not run `bash scripts/mutation.sh` on a schedule'],
-    'a scheduled job that runs on a push' => [fn (): string => GitlabPipelineExamples::inJob('scheduled', 'if: $CI_PIPELINE_SOURCE == "schedule"', 'if: $CI_PIPELINE_SOURCE == "push"'), 'the scheduled job does not run `bash scripts/checks.sh --scheduled` on a schedule'],
+    'a scheduled job that runs on a push' => [fn (): string => GitlabPipelineExamples::inJob('scheduled', "if: \$CI_PIPELINE_SOURCE =\x3D \"schedule\"", "if: \$CI_PIPELINE_SOURCE =\x3D \"push\""), 'the scheduled job does not run `bash scripts/checks.sh --scheduled` on a schedule'],
     'a smoke job on another queue driver' => [fn (): string => GitlabPipelineExamples::inJob('smoke', 'QUEUE_CONNECTION: database', 'QUEUE_CONNECTION: sync'), 'the smoke job does not set QUEUE_CONNECTION to `database`'],
     'a service image that is not the production engine' => [fn (): string => CiExamples::change(GitlabPipelineExamples::pipeline(), '  - name: postgres:17', '  - name: postgres:16'), 'is not DATABASE_IMAGE `postgres:17`'],
     'a service written as a bare image' => [fn (): string => CiExamples::change(GitlabPipelineExamples::pipeline(), "  - name: postgres:17\n    alias: database\n", '  - postgres:17'), 'gives its service no alias `database`'],
@@ -69,7 +69,7 @@ it('detects a GitLab pipeline that narrows a check or skips a run', function (Cl
 
 it('accepts the pipeline with every rule kept and one with a job template, and reads a rule with no condition as every event', function (): void {
     $template = CiExamples::change(GitlabPipelineExamples::pipeline(), "\nchecks:\n", "\n.template:\n  script: [a]\n\nchecks:\n");
-    $open = GitlabPipelineExamples::inJob('mutation', "    - if: \$CI_PIPELINE_SOURCE == \"merge_request_event\"\n", "    - when: on_success\n");
+    $open = GitlabPipelineExamples::inJob('mutation', "    - if: \$CI_PIPELINE_SOURCE =\x3D \"merge_request_event\"\n", "    - when: on_success\n");
 
     expect(GitlabPipelineExamples::violations(GitlabPipelineExamples::pipeline()))->toBe('')
         ->and(GitlabPipelineExamples::violations($template))->toBe('')

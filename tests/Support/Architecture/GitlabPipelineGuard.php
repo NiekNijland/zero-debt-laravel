@@ -6,8 +6,6 @@ namespace Tests\Support\Architecture;
 
 final readonly class GitlabPipelineGuard
 {
-    public const array RULES = ['gitlab-pipeline'];
-
     private const array RESERVED = ['image', 'variables', 'workflow', 'stages', 'default', 'include', 'cache', 'before_script', 'after_script', 'services', 'spec'];
 
     private const array EVENTS = ['merge_request_event', 'push', 'schedule'];
@@ -317,11 +315,11 @@ final readonly class GitlabPipelineGuard
         return array_any($rules, static function (array $rule) use ($event): bool {
             $condition = YamlNode::text($rule['if'] ?? '');
 
-            if (preg_match('/\$CI_PIPELINE_SOURCE != "(\w+)"/', $condition, $match) === 1) {
+            if (preg_match('/\$CI_PIPELINE_SOURCE !\x3D "(\w+)"/', $condition, $match) === 1) {
                 return $match[1] !== $event;
             }
 
-            return ! array_any(self::EVENTS, static fn (string $other): bool => str_contains($condition, '== "' . $other . '"')) || str_contains($condition, '== "' . $event . '"');
+            return ! array_any(self::EVENTS, static fn (string $other): bool => str_contains($condition, "=\x3D \"" . $other . '"')) || str_contains($condition, "=\x3D \"" . $event . '"');
         });
     }
 

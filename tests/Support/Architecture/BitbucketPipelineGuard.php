@@ -6,8 +6,6 @@ namespace Tests\Support\Architecture;
 
 final readonly class BitbucketPipelineGuard
 {
-    public const array RULES = ['bitbucket-pipeline'];
-
     private const string BASE = 'export CHECK_BASE="$BITBUCKET_PR_DESTINATION_BRANCH"';
 
     /**

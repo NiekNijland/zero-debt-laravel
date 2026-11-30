@@ -251,7 +251,7 @@ it('keeps the pipeline of the chosen CI host with its guard, and removes the fil
         }
 
         $names = array_map(basename(...), Narrow::strings(array_keys($remaining)));
-        $foreign = array_filter($names, static fn (string $name): bool => array_any($others, static fn (string $other): bool => str_starts_with($name, $other)));
+        $foreign = array_filter($names, static fn (string $name): bool => array_any($others, static fn (mixed $other): bool => is_string($other) && str_starts_with($name, $other)));
 
         expect($process->getExitCode())->toBe(0)
             ->and($remaining[$pipeline])->toContain('postgres:18')
