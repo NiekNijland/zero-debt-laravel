@@ -71,7 +71,7 @@
         ],
         "test:unit": [
             "Composer\\Config::disableProcessTimeout",
-            "php -d memory_limit=-1 vendor/bin/pest --parallel --coverage-clover=coverage.xml",
+            "php -d memory_limit=-1 vendor/bin/pest --parallel --exclude-group=arch --coverage-clover=coverage.xml",
             "bash scripts/checks.sh --coverage coverage.xml"
         ],
         "lint": [

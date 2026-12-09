@@ -69,7 +69,7 @@ Requirements: PHP 8.4 or later, Composer, Node (the version in `.node-version`) 
 | Command | What it does |
 | --- | --- |
 | `composer test` | the whole gate: `bash scripts/checks.sh` |
-| `composer test:unit` | Pest in parallel with coverage, then the coverage floor |
+| `composer test:unit` | Pest in parallel with coverage, without the guards of the checks, then the coverage floor |
 | `composer test:types` | PHPStan at level 10 on source and tests |
 | `composer test:type-coverage` | Pest type coverage at 100 |
 | `composer test:lint` | Pint and Rector, check only |
