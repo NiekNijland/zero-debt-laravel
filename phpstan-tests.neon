@@ -23,6 +23,8 @@ services:
             - shipmonk.deadCode.memberUsageProvider
 
 parameters:
+    tmpDir: .cache/phpstan
+
     featureToggles:
         internalTag: false
 

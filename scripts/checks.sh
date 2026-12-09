@@ -240,7 +240,7 @@ fi
 # copy by content: "gen --out \"$tmp\" && cmp -s <committed file> \"$tmp\"". Never ask version control what changed in the working tree:
 # a line with a diff command reads as a check over changed files, and the contract test over this file fails it.
 TASKS=(
-    "Format::vendor/bin/pint --test"
+    "Format::vendor/bin/pint --test --cache-file=.cache/pint.json"
     "Refactor::vendor/bin/rector process --dry-run --no-progress-bar"
     "Analyser::php -d memory_limit=-1 vendor/bin/phpstan analyse --no-progress --configuration=phpstan-tests.neon"
     "Type coverage::php -d memory_limit=-1 vendor/bin/pest --type-coverage --min=100"

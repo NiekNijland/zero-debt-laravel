@@ -70,6 +70,14 @@ jobs:
       - name: Install from the lock file
         timeout-minutes: 10
         run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Cache the results of the formatter and the analyser
+        if: matrix.part == 'static'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 5
+        with:
+          path: .cache
+          key: static-${{ hashFiles('composer.lock') }}-${{ github.sha }}
+          restore-keys: static-${{ hashFiles('composer.lock') }}-
       - name: Set up Node
         if: matrix.part == 'frontend'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -158,6 +166,14 @@ jobs:
       - name: Install from the lock file
         timeout-minutes: 10
         run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Cache the results of the formatter and the analyser
+        if: matrix.part == 'static'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 5
+        with:
+          path: .cache
+          key: static-${{ hashFiles('composer.lock') }}-${{ github.sha }}
+          restore-keys: static-${{ hashFiles('composer.lock') }}-
       - name: Set up Node
         if: matrix.part == 'frontend'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
