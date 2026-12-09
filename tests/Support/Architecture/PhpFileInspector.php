@@ -37,9 +37,6 @@ final class PhpFileInspector
 {
     private const array BROAD_EXCEPTIONS = ['Throwable', 'Exception', 'Error', 'ErrorException', 'RuntimeException', 'LogicException'];
 
-    /** @var array<string, list<Node\Stmt>> */
-    private array $parsed = [];
-
     /** @var array<string, list<array{kind: string, line: int, classLine: int, name: string, written: string, class: string|null, receiver: string|null, arguments: list<string>}>> */
     private static array $calls = [];
 
@@ -289,6 +286,6 @@ final class PhpFileInspector
      */
     private function statements(string $file): array
     {
-        return $this->parsed[$file] ??= PhpSource::statements($file);
+        return PhpSource::statements($file);
     }
 }
