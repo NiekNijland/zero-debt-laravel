@@ -27,4 +27,5 @@ Homestead.yaml
 Thumbs.db
 /coverage.xml
 /.composer-cache
+/.cache
 /build
