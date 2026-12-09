@@ -6,9 +6,13 @@ namespace Tests\Support\Architecture;
 
 use PhpParser\Node;
 use PhpParser\Node\Arg;
+use PhpParser\Node\Attribute;
+use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Identifier;
+use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\String_;
+use PhpParser\Node\VariadicPlaceholder;
 use PhpParser\NodeFinder;
 use Tests\Support\RecursiveFiles;
 
@@ -104,9 +108,37 @@ final readonly class GuardGroupGuard
             return false;
         }
 
-        return new NodeFinder()->findFirst(PhpSource::statements($file), fn (Node $node): bool => $node instanceof MethodCall
+        return new NodeFinder()->findFirst(PhpSource::statements($file), fn (Node $node): bool => $this->groupCall($node) || $this->groupAttribute($node) || $this->archCall($node)) instanceof Node;
+    }
+
+    private function groupCall(Node $node): bool
+    {
+        return $node instanceof MethodCall
             && $node->name instanceof Identifier
             && $node->name->toLowerString() === 'group'
-            && array_any($node->getArgs(), fn (Arg $argument): bool => $argument->value instanceof String_ && $argument->value->value === $this->group)) instanceof Node;
+            && $this->namesTheGroup($node->getArgs());
+    }
+
+    private function groupAttribute(Node $node): bool
+    {
+        return $node instanceof Attribute
+            && $node->name->getLast() === 'Group'
+            && $this->namesTheGroup($node->args);
+    }
+
+    private function archCall(Node $node): bool
+    {
+        return $this->group === 'arch'
+            && $node instanceof FuncCall
+            && $node->name instanceof Name
+            && mb_strtolower($node->name->getLast()) === 'arch';
+    }
+
+    /**
+     * @param array<Arg|VariadicPlaceholder> $arguments
+     */
+    private function namesTheGroup(array $arguments): bool
+    {
+        return array_any($arguments, fn (Node $argument): bool => $argument instanceof Arg && $argument->value instanceof String_ && $argument->value->value === $this->group);
     }
 }

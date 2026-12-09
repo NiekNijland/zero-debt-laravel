@@ -82,6 +82,13 @@ final class PhpSource
         return array_values(new NodeTraverser(...$visitors)->traverse($statements));
     }
 
+    private static function cacheBytes(): int
+    {
+        $limit = ini_parse_quantity(ini_get('memory_limit'));
+
+        return $limit > 0 ? intdiv($limit, 2) : self::CACHE_BYTES;
+    }
+
     /**
      * @param Closure(): list<Node> $build
      * @return list<Node>
@@ -96,7 +103,7 @@ final class PhpSource
 
         $tree = $build();
 
-        if (memory_get_usage() < self::CACHE_BYTES) {
+        if (memory_get_usage() < self::cacheBytes()) {
             self::$trees[$key] = $tree;
         }
 

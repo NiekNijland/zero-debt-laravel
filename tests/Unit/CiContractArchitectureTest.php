@@ -93,6 +93,8 @@ it('detects a test that joins the group outside the files the guard step loads',
     'a feature test' => ['tests/Feature/RoutesArchitectureTest.php', "<?php\nuses()->group('arch');\n"],
     'a unit test in a subfolder' => ['tests/Unit/Modules/OrderTest.php', "<?php\nit('a', function (): void { expect(1)->toBe(1); })->group('slow', 'arch');\n"],
     'a file of the folder that is no test' => ['tests/Unit/Helpers.php', "<?php\npest()->group('arch');\n"],
+    'a rule of arch(), which joins the group by itself' => ['tests/Feature/NotesArchTest.php', "<?php\narch('notes')->expect('App\\\\Notes')->toBeFinal();\n"],
+    'a test class with the group attribute' => ['tests/Unit/Modules/NotesTest.php', "<?php\nuse PHPUnit\\Framework\\Attributes\\Group;\n#[Group('arch')]\nfinal class NotesTest {}\n"],
 ]);
 
 it('accepts guard tests in the group, one the owner keeps outside it, and the group named in text elsewhere', function () use ($groupGuard): void {
@@ -102,6 +104,7 @@ it('accepts guard tests in the group, one the owner keeps outside it, and the gr
         'tests/Unit/Other.php' => '<?php',
         'tests/Support/Unit/Examples.php' => "<?php\nconst SOURCE = \"uses()->group('arch');\";\n",
         'tests/Feature/OrderTest.php' => "<?php\nit('a', function (): void { expect('arch')->toBe('arch'); })->group('slow');\n",
+        'tests/Feature/SearchTest.php' => "<?php\nuse PHPUnit\\Framework\\Attributes\\Group;\n#[Group('search')]\nfinal class SearchTest { public function arch(): void { \\Search\\architecture(); } }\n",
     ]);
 
     try {
