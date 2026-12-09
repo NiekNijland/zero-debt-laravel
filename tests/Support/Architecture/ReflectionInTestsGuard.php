@@ -77,7 +77,11 @@ final readonly class ReflectionInTestsGuard
      */
     public function inSource(string $source): array
     {
-        $statements = PhpSource::parse($source);
+        if (! PhpSource::mentions($source, ['Reflection', 'setAccessible', 'bind'])) {
+            return [];
+        }
+
+        $statements = PhpSource::fresh($source);
         $visitor = new class() extends NodeVisitorAbstract
         {
             /** @var list<string> */

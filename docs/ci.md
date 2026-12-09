@@ -17,7 +17,7 @@ The rules of the two files, each pinned by the guard that reads the file:
 | --- | --- | --- |
 | checks | every pull request | `bash scripts/checks.sh --part <name>`, one step per part of the checks script (`gate`, `static`, `guards`, `repo`, `frontend`) as a matrix; the aggregate job `checks-result` fails unless every part passed |
 | checks on the main branch | every push to `main` | the same parts with `--main`, which has no base to compare with |
-| tests | every pull request and every push to `main` | `composer test:unit`: Pest in parallel with pcov coverage held at the committed floor; on a pull request also the mutation tests on the changed files. The job `frontend-tests` runs `npm test`: Vitest with coverage thresholds of 100 |
+| tests | every pull request and every push to `main` | `composer test:unit`: Pest in parallel without the guard group, with pcov coverage held at the committed floor; on a pull request also the mutation tests on the changed files. The job `frontend-tests` runs `npm test`: Vitest with coverage thresholds of 100 |
 | smoke | every pull request and every push to `main` | the frontend built, a stack booted with seeded data and the production drivers, then five checks, the last one signed in; the page check reads the Inertia page object out of the document |
 | scheduled | once a day | `bash scripts/checks.sh --scheduled`, the full dashboard with its online rows, and the whole-tree mutation run |
 
@@ -45,7 +45,7 @@ There are five runs, and the checks run has no path filter: a pull request that 
 
 - The six scripts of `composer.json` keep their names: `test`, `test:lint`, `test:types`, `test:type-coverage`, `test:unit` and `lint`. `test` is `bash scripts/checks.sh`, every command of the three `test:*` check scripts is a line of the checks script, and `lint` rewrites files, so no workflow calls it.
 - The analyser paths name every folder of the source and test paths of `scripts/ci-ratchets.sh` and `public`, and the configs include the bleeding-edge file and each extension.
-- Every guard test file is in the guard group, `uses()->group('arch')`, and the checks script runs `--group=arch`. A guard test that the owner of the pipeline keeps outside the group is named as an exception in the thin test; none is.
+- Every guard test file is in the guard group, `uses()->group('arch')`, and the checks script runs `--group=arch tests/Unit/*Test.php`: the guard files only, while `composer test:unit` leaves the group out. A guard test that the owner of the pipeline keeps outside the group is named as an exception in the thin test; none is.
 - `.git-blame-ignore-revs` exists and every hash in it is a commit of the history.
 
 ## Code owners

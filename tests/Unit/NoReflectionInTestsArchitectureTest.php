@@ -10,6 +10,8 @@ uses()->group('arch');
 
 dataset('reflection that reaches into a class', [
     'reflection method' => ["<?php\nnew ReflectionMethod(\$job, 'handle')->invoke(\$job);\n"],
+    'reflection property under an alias' => ["<?php\nuse ReflectionProperty as Reader;\n\$p = new Reader(Foo::class, 'state');\n"],
+    'closure bind under an alias' => ["<?php\nuse Closure as Binder;\nBinder::bind(fn () => \$this->secret, \$job, \$job)();\n"],
     'imported reflection property' => ["<?php\nuse ReflectionProperty;\n\$p = new ReflectionProperty(Foo::class, 'state');\n"],
     'fully qualified reflection object' => ["<?php\n\$r = new \\ReflectionObject(\$job);\n"],
     'private constant' => ["<?php\nnew ReflectionClassConstant(Foo::class, 'LIMIT');\n"],

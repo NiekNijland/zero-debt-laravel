@@ -65,25 +65,53 @@ it('accepts a task that carries its flag, and a script that has no such task', f
     expect($guard->inChecks(CiExamples::checks()))->toBe([]);
 });
 
-$groupGuard = static fn (string $folder = '', array $kept = ['CiContractArchitectureTest.php']): GuardGroupGuard => new GuardGroupGuard($folder, 'ArchitectureTest.php', "->group('arch')", '--group=arch', Narrow::strings($kept));
+$groupGuard = static fn (string $folder = '', array $kept = ['CiContractArchitectureTest.php']): GuardGroupGuard => new GuardGroupGuard($folder, 'ArchitectureTest.php', "->group('arch')", '--group=arch tests/Unit/*Test.php', Narrow::strings($kept));
 
 dataset('guard tests outside the guard group', [
     'a guard test with no group' => [['OneArchitectureTest.php' => "<?php\n\nit('x', fn () => 1);\n"], 'abc', '[guard-group] OneArchitectureTest.php is not in the guard group'],
     'a checks script that does not run the group' => [['OneArchitectureTest.php' => "uses()->group('arch');\n"], 'vendor/bin/pest', '[guard-group] the checks script does not run the guard group'],
+    'a checks script that loads the whole suite to keep the group' => [['OneArchitectureTest.php' => "uses()->group('arch');\n"], 'vendor/bin/pest --group=arch', 'a bare group loads every test of the suite'],
 ]);
 
 it('detects a guard test that is in no group, and a checks script that does not run the group', function (array $sources, string $script, string $reason) use ($groupGuard): void {
     expect(implode("\n", $groupGuard()->inTests(Narrow::stringMap($sources), $script)))->toContain($reason);
 })->with('guard tests outside the guard group');
 
-it('accepts guard tests in the group, and one the owner keeps outside it', function () use ($groupGuard): void {
-    $root = SourceSandbox::create(['OneArchitectureTest.php' => "uses()->group('arch');\n", 'CiContractArchitectureTest.php' => "<?php\n", 'Other.php' => '<?php']);
+it('detects a test that joins the group outside the files the guard step loads', function (string $path, string $source): void {
+    $root = SourceSandbox::create(['tests/Unit/OneArchitectureTest.php' => "<?php\nuses()->group('arch');\n", $path => $source]);
 
     try {
-        $guard = new GuardGroupGuard($root, 'ArchitectureTest.php', "->group('arch')", '--group=arch', ['CiContractArchitectureTest.php']);
+        $violations = new GuardGroupGuard($root . '/tests/Unit', 'ArchitectureTest.php', "->group('arch')", '--group=arch tests/Unit/*Test.php')->violations('vendor/bin/pest --group=arch tests/Unit/*Test.php');
+    } finally {
+        SourceSandbox::remove($root);
+    }
 
-        expect($guard->violations('vendor/bin/pest --group=arch'))->toBe([])
-            ->and($groupGuard()->inTests(['OneArchitectureTest.php' => "uses()->group('arch');"], 'x --group=arch'))->toBe([]);
+    expect($violations)->toHaveCount(1)
+        ->and($violations[0])->toStartWith('[guard-group] ' . mb_substr($path, 6) . ' joins the group arch outside the files the guard step loads')
+        ->and($violations[0])->toContain('so no step runs it');
+})->with([
+    'a feature test' => ['tests/Feature/RoutesArchitectureTest.php', "<?php\nuses()->group('arch');\n"],
+    'a unit test in a subfolder' => ['tests/Unit/Modules/OrderTest.php', "<?php\nit('a', function (): void { expect(1)->toBe(1); })->group('slow', 'arch');\n"],
+    'a file of the folder that is no test' => ['tests/Unit/Helpers.php', "<?php\npest()->group('arch');\n"],
+    'a rule of arch(), which joins the group by itself' => ['tests/Feature/NotesArchTest.php', "<?php\narch('notes')->expect('App\\\\Notes')->toBeFinal();\n"],
+    'a test class with the group attribute' => ['tests/Unit/Modules/NotesTest.php', "<?php\nuse PHPUnit\\Framework\\Attributes\\Group;\n#[Group('arch')]\nfinal class NotesTest {}\n"],
+]);
+
+it('accepts guard tests in the group, one the owner keeps outside it, and the group named in text elsewhere', function () use ($groupGuard): void {
+    $root = SourceSandbox::create([
+        'tests/Unit/OneArchitectureTest.php' => "<?php\nuses()->group('arch');\n",
+        'tests/Unit/CiContractArchitectureTest.php' => "<?php\n",
+        'tests/Unit/Other.php' => '<?php',
+        'tests/Support/Unit/Examples.php' => "<?php\nconst SOURCE = \"uses()->group('arch');\";\n",
+        'tests/Feature/OrderTest.php' => "<?php\nit('a', function (): void { expect('arch')->toBe('arch'); })->group('slow');\n",
+        'tests/Feature/SearchTest.php' => "<?php\nuse PHPUnit\\Framework\\Attributes\\Group;\n#[Group('search')]\nfinal class SearchTest { public function arch(): void { \\Search\\architecture(); } }\n",
+    ]);
+
+    try {
+        $guard = new GuardGroupGuard($root . '/tests/Unit', 'ArchitectureTest.php', "->group('arch')", '--group=arch tests/Unit/*Test.php', ['CiContractArchitectureTest.php']);
+
+        expect($guard->violations('vendor/bin/pest --group=arch tests/Unit/*Test.php'))->toBe([])
+            ->and($groupGuard()->inTests(['OneArchitectureTest.php' => "uses()->group('arch');"], 'x --group=arch tests/Unit/*Test.php'))->toBe([]);
     } finally {
         SourceSandbox::remove($root);
     }

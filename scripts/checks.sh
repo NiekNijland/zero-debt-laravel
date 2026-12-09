@@ -248,7 +248,7 @@ TASKS=(
     "Manifest::composer validate --strict --no-interaction"
     "Manifest floor::composer bump --dry-run --no-interaction"
     "Unused packages::vendor/bin/composer-unused --no-progress"
-    "Guard tests::php -d memory_limit=-1 vendor/bin/pest --group=arch"
+    "Guard tests::php -d memory_limit=-1 vendor/bin/pest --group=arch tests/Unit/*Test.php"
     "Typecheck::npm run --silent typecheck"
     "Eslint::npm run --silent lint"
     "Formatting::npm run --silent format"
