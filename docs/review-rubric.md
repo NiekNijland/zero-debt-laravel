@@ -86,7 +86,7 @@ House rules without a row:
 | Rules a guide pins | `GuideRulesArchitectureTest`: a guide that loses the words of a rule fails | Whether the words say the rule (14) |
 | The pipeline | `CiContractArchitectureTest`, `CodeOwnersArchitectureTest` | That the host setting of `docs/ci.md` is on (2) |
 | Method length, traits, reflection in tests | `MethodSizeArchitectureTest`, `NoSingleUseTraitsArchitectureTest`, `NoReflectionInTestsArchitectureTest` | |
-| Debug and exit | PHPStan `disallowedFunctionCalls`, `ExitArchitectureTest` | |
+| Debug and exit | PHPStan `disallowedFunctionCalls`, `ExitArchitectureTest`, `ForbiddenFunctionArchitectureTest` | |
 
 ## PR checklist
 
