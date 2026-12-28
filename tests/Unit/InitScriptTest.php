@@ -32,7 +32,7 @@ $template = static function (): string {
     foreach (RecursiveFiles::in($root) as $entry) {
         $path = mb_substr($entry->getPathname(), mb_strlen($root) + 1);
 
-        if (preg_match('#^(vendor/|node_modules/|public/build/|build/|storage/|\.git/|\.phpunit\.cache/|\.composer-cache/|bootstrap/cache/|coverage\.xml$|\.env$)#', $path) !== 1) {
+        if (preg_match('#^(vendor/|node_modules/|public/build/|build/|storage/|\.git/|\.phpunit\.cache/|\.composer-cache/|\.cache/|bootstrap/cache/|coverage\.xml$|\.env$)#', $path) !== 1) {
             $copy[$path] = (string) file_get_contents($entry->getPathname());
         }
     }
