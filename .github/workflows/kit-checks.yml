@@ -354,6 +354,14 @@ jobs:
         timeout-minutes: 2
         run: |
           curl -sS --fail-with-body "$SMOKE_BASE_URL/en/about" | sed -n 's/.*<script data-page="app" type="application\/json">\(.*\)<\/script>.*/\1/p' | jq -e '.component == "page/show" and (.props.title | length > 0) and (.props.translations | length > 0)'
+      - name: Smoke, no path of the release answers with a server error
+        timeout-minutes: 2
+        run: |
+          paths="$(php artisan app:smoke-paths)"
+          for path in $paths; do
+            status="$(curl -sS -o /dev/null -w '%{http_code}' "$SMOKE_BASE_URL$path")"
+            test "$status" -ge 100 && test "$status" -lt 500 || { echo "$path answered $status"; exit 1; }
+          done
       - name: Smoke, the API refuses a request with no token
         timeout-minutes: 2
         run: |

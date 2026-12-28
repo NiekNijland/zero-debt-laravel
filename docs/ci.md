@@ -18,7 +18,7 @@ The rules of the two files, each pinned by the guard that reads the file:
 | checks | every pull request | `bash scripts/checks.sh --part <name>`, one step per part of the checks script (`gate`, `static`, `guards`, `repo`, `frontend`) as a matrix; the aggregate job `checks-result` fails unless every part passed |
 | checks on the main branch | every push to `main` | the same parts with `--main`, which has no base to compare with |
 | tests | every pull request and every push to `main` | `composer test:unit`: Pest in parallel without the guard group, with pcov coverage held at the committed floor; on a pull request also the mutation tests on the changed files. The job `frontend-tests` runs `npm test`: Vitest with coverage thresholds of 100 |
-| smoke | every pull request and every push to `main` | the frontend built, a stack booted with seeded data and the production drivers, then five checks, the last one signed in; the page check reads the Inertia page object out of the document |
+| smoke | every pull request and every push to `main` | the frontend built, a stack booted with seeded data and the production drivers, then six checks, the last one signed in; the page check reads the Inertia page object out of the document |
 | scheduled | once a day | `bash scripts/checks.sh --scheduled`, the full dashboard with its online rows, and the whole-tree mutation run |
 
 There are five runs, and the checks run has no path filter: a pull request that only edits a guide runs every check. No job has a manual trigger, and nothing is allowed to fail: no `continue-on-error`, no `|| true`, no job switched off.
@@ -62,7 +62,9 @@ These settings live on the host and are the owner's to set and to read back:
 
 ## Smoke
 
-The smoke job migrates and seeds a PostgreSQL 17 database, starts the built-in PHP server with the production drivers in its environment and checks five things: the application reports the cache, queue, session and database drivers of production; a page answers with its Inertia page object; the API refuses a request without a token with the translated message; the rate limit header is present; the demo user signs in with a token, writes a note and reads it back. The production seed creates the permissions and no user, because `DemoUserSeeder` refuses to run in production; the job runs that one seeder with `APP_ENV=local` and issues the token with `php artisan notes:issue-token`, so no password or token is stored in the repository.
+`app/Modules/Release/Commands/SmokePathsCommand.php` prints the paths from the route list, the localized pages once per language, and fails on a public route that takes a value it cannot fill in. A deploy script runs the same command on the new release and requests every path before the release takes traffic.
+
+The smoke job migrates and seeds a PostgreSQL 17 database, starts the built-in PHP server with the production drivers in its environment and checks six things: the application reports the cache, queue, session and database drivers of production; a page answers with its Inertia page object; the API refuses a request without a token with the translated message; the rate limit header is present; no path that `php artisan app:smoke-paths` prints answers with a server error; the demo user signs in with a token, writes a note and reads it back. The production seed creates the permissions and no user, because `DemoUserSeeder` refuses to run in production; the job runs that one seeder with `APP_ENV=local` and issues the token with `php artisan notes:issue-token`, so no password or token is stored in the repository.
 
 ## Not applicable here
 
