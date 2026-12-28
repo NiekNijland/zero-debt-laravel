@@ -116,6 +116,19 @@ const restrictedProperties = ["window", "globalThis"].flatMap((object) =>
         }))
 );
 
+const reactDefaultImport = {
+    name: "react",
+    importNames: ["default"],
+    message: "Import what you use from react by name.",
+};
+
+const bareLazyImport = {
+    name: "react",
+    importNames: ["lazy"],
+    message:
+        "Use lazyWithReload from lib/lazy-with-reload: a bare lazy() stays broken after a release removed the chunk.",
+};
+
 const focusedTestRules = [
     {
         selector:
@@ -164,18 +177,7 @@ export default defineConfig(
             "no-restricted-properties": ["error", ...restrictedProperties],
             "no-restricted-syntax": ["error", ...sourceShapeRules],
             "@typescript-eslint/no-restricted-types": ["error", { types: functionComponentTypes }],
-            "no-restricted-imports": [
-                "error",
-                {
-                    paths: [
-                        {
-                            name: "react",
-                            importNames: ["default"],
-                            message: "Import what you use from react by name.",
-                        },
-                    ],
-                },
-            ],
+            "no-restricted-imports": ["error", { paths: [reactDefaultImport, bareLazyImport] }],
         },
     },
     {
@@ -201,7 +203,14 @@ export default defineConfig(
     },
     {
         files: ["resources/js/lib/**/*.{ts,tsx}"],
-        rules: { "no-restricted-globals": ["error"], "no-restricted-properties": ["error"] },
+        rules: {
+            "no-restricted-globals": ["error", "event"],
+            "no-restricted-properties": ["error", { object: "window", property: "event" }],
+        },
+    },
+    {
+        files: ["resources/js/lib/lazy-with-reload.ts"],
+        rules: { "no-restricted-imports": ["error", { paths: [reactDefaultImport] }] },
     },
     {
         files: ["resources/js/types/generated.ts"],
