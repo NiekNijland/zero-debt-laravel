@@ -1606,16 +1606,23 @@ while read -r name direction method paths spec; do
     fi
 
     status=0
-    before=$(count "$BASE" "$base_method" "$base_spec" ${base_files[@]+"${base_files[@]}"} 2> "$ERRORS") || status=$?
-    [ "$status" -ne 4 ] || fail "$name: $(cat "$ERRORS")"
-    [ "$status" -eq 0 ] || [ "$status" -eq 3 ] || [ "$added" -eq 1 ] || fail "cannot count $name at the merge base: $(cat "$ERRORS")"
-    [ "$status" -eq 0 ] || before=0
-
-    status=0
     after=$(count "$HEAD_SHA" "$method" "$spec" ${files[@]+"${files[@]}"} 2> "$ERRORS") || status=$?
     [ "$status" -ne 4 ] || fail "$name: $(cat "$ERRORS")"
     [ "$status" -ne 3 ] || fail "$name: $(cat "$ERRORS") at the head. A list, file or key moved: update its row in $SELF, or mark the path with ? when it may be missing"
     [ "$status" -eq 0 ] || fail "cannot count $name at the head: $(cat "$ERRORS")"
+
+    # A count reads only the files of its row, so a row with the same definition over files that did not change
+    # counts the same on the merge base.
+    status=0
+    if [ "$added" -eq 0 ] && [ "$redefined" -eq 0 ] && [ "${#files[@]}" -gt 0 ] \
+        && git diff --quiet "$BASE" "$HEAD_SHA" -- "${files[@]%\?}" 2> /dev/null; then
+        before="$after"
+    else
+        before=$(count "$BASE" "$base_method" "$base_spec" ${base_files[@]+"${base_files[@]}"} 2> "$ERRORS") || status=$?
+    fi
+    [ "$status" -ne 4 ] || fail "$name: $(cat "$ERRORS")"
+    [ "$status" -eq 0 ] || [ "$status" -eq 3 ] || [ "$added" -eq 1 ] || fail "cannot count $name at the merge base: $(cat "$ERRORS")"
+    [ "$status" -eq 0 ] || before=0
     [[ "$before" =~ ^[0-9]+$ && "$after" =~ ^[0-9]+$ ]] || fail "$name did not count to a number ($before, $after)"
 
     change=$((after - before))
