@@ -36,11 +36,13 @@ final readonly class ForbiddenFunctionGuard
 
     /**
      * @param list<string> $trees the folders composer autoloads, relative to the root
+     * @param list<string> $unserializeIn the files that restore a payload on purpose, relative to the root
      */
     public function __construct(
         private PhpFileInspector $inspector,
         private string $root,
         private array $trees,
+        private array $unserializeIn = [],
     ) {
     }
 
@@ -57,8 +59,12 @@ final readonly class ForbiddenFunctionGuard
                     continue;
                 }
 
+                $path = mb_substr($file, mb_strlen($this->root) + 1);
+
                 foreach ($this->forbiddenIn(PhpSource::statements($file)) as $violation) {
-                    $violations[] = mb_substr($file, mb_strlen($this->root) + 1) . ':' . $violation;
+                    if (! in_array($path, $this->unserializeIn, true) || ! str_contains($violation, ': unserialize ')) {
+                        $violations[] = $path . ':' . $violation;
+                    }
                 }
             }
         }

@@ -57,6 +57,17 @@ it('reads a property of a vendor parent from its own file', function (): void {
         ->and($graph->property($graph->concreteClasses()[0], 'nothingLikeThis'))->toBeNull();
 });
 
+it('reads the whole number of a property default or of an attribute, inherited ones too', function (): void {
+    $graph = ClassGraph::of(['a.php' => "<?php\nnamespace App;\nabstract class Base { public int \$timeout = 30; }\n#[\\Illuminate\\Queue\\Attributes\\Tries(4)]\nfinal class Job extends Base { public function __construct(public int \$uniqueFor = 90, public int \$id = self::ONE) {} }\n"]);
+    $job = $graph->concreteClasses()[0];
+
+    expect($graph->number($job, 'timeout', 'Timeout'))->toBe(30)
+        ->and($graph->number($job, 'uniqueFor', 'UniqueFor'))->toBe(90)
+        ->and($graph->number($job, 'tries', 'Tries'))->toBe(4)
+        ->and($graph->number($job, 'id', 'Id'))->toBeNull()
+        ->and($graph->number($job, 'missing', 'Missing'))->toBeNull();
+});
+
 it('finds an attribute on the class by the last segment of its name', function () use ($source): void {
     $graph = ClassGraph::of(['a.php' => $source]);
 
