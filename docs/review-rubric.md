@@ -49,28 +49,33 @@ Every row of the one-pattern table in `AGENTS.md`, in the same order. A row with
 | --- | --- | --- |
 | Action (business logic) | `ActionNamingArchitectureTest`, `FinalReadonlyArchitectureTest` | One change of state per action (9) |
 | Banned call | PHPStan with the disallowed-calls rules in `phpstan.neon` | Whether a new `allowIn` has a reason (1) |
+| Cache entry | `CacheAllowlistArchitectureTest`, `CacheKeyVersionArchitectureTest`, `ConfigTest` | Objects inside a value typed as an array (19) |
 | Comments | ratchet row `comments` | Whether a comment let through with `[ratchet: comments]` earns its place (22) |
 | Config | PHPStan bans `config()` and `noEnvCallsOutsideOfConfig` is on | That the default sits in `config/*.php` (9) |
 | Container | `ArchContainerTest` | |
 | Controller | `ArchHttpTest`, `ThinControllersArchitectureTest` | The check is on the route, not in the controller (10) |
 | Current time | PHPStan bans `Carbon\Carbon`, `time()` and `Date::now()` | |
 | Enum | `ArchClassShapeTest` | Whether a case value is readable where it is stored or sent (9) |
+| Environment | `EnvExampleArchitectureTest`, `HermeticBaseTest` | That the example value works in production (2) |
 | File size | `FileSizeTest`, `MethodSizeArchitectureTest` | How a class is split (9) |
 | Frontend page | `InertiaPageArchitectureTest`, the `frontend` part of the checks (type check, ESLint, knip) | That the page only draws what the controller sends (17) |
 | Frontend text | the translation key test over `lang/` and `resources/js`, ESLint | The wording in each language (16) |
 | Frontend types | `TypeScriptAttributeArchitectureTest`, `TypeScriptTransformerServiceProviderTest` | |
+| HTTP call | `HttpTimeoutArchitectureTest` | Whether the numbers fit the system that is called (19) |
 | JSON response | `ArchJsonEndpointsTest` | The shape of the DTO (9) |
 | Layout | `ModuleLayoutArchitectureTest`, `OneModulePerDomainArchitectureTest` | |
 | Locale | the middleware tests under `tests/Feature/Http/Middleware` | |
 | Migration | `MigrationShapeTest`, `ForeignKeyIndexTest`, `ColumnTypeTest` | Whether `down()` really undoes `up()` (20) |
 | Model | `ArchModelsTest`, `NoRawTableArchitectureTest`, `NoObserversArchitectureTest` | |
 | Narrow a type | PHPStan at level 10; `NoInlineVarCastArchitectureTest` | The caller handles the empty value of a checked helper (21) |
+| Queued job | `QueueTimeoutChainArchitectureTest`, `QueueCallArchitectureTest`, `QueuePayloadArchitectureTest` | That the worker runs with the worker timeout of the config (2) (2) |
 | Rate limit | `RouteRateLimitCoverageTest`, `RateLimiterArchitectureTest` | The numbers in `config/rate-limits.php` (19) |
 | Route | `ArchHttpTest` | |
+| Route open to guests | `GuestWriteCoverageTest` | Whether a listed route may be open (3) |
 | Route permission | `RoutePermissionCoverageTest` (no allowlist), `ArchAuthorizationTest` | The rule in the policy itself (3, 10) |
 | Strictness switches | `AppServiceProviderTest`, `ConfigTest` | |
 | Test | `BannedTestCallArchitectureTest`, `NamedRouteUrlArchitectureTest`, `TestTierArchitectureTest`, `TestHelperMirrorArchitectureTest`, `TestAssertionArchitectureTest`, `TestFolderMirrorsAppArchitectureTest`, `NoSharedTestFixturesArchitectureTest`; ratchets `test-doubles` and `event-fake-all` | The lowest honest tier; whether the assertion can fail (18) |
-| Text | the translation key test | The wording in each language (16) |
+| Text | `TranslationKeysTest` | The wording in each language (16) |
 | Validation | `FormRequestArchitectureTest`, `ValidatedInputArchitectureTest`, `ArchHttpTest` | An `authorize()` that really switches off a check of a parent request |
 
 House rules without a row:
