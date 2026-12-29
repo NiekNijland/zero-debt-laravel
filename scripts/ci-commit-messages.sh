@@ -21,6 +21,7 @@ SHARED_CONFIG="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/kit-config.sh"
     echo "Commit messages: cannot read $SHARED_CONFIG: kit-config.sh belongs next to this script" >&2
     exit 64
 }
+# shellcheck source=/dev/null
 . "$SHARED_CONFIG"
 
 set -euo pipefail

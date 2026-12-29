@@ -32,7 +32,7 @@ PARTS=(
     "gate::"
     "static::Format|Refactor|Analyser|Type coverage|Lint|Manifest|Manifest floor|Unused packages"
     "guards::Guard tests"
-    "repo::Audit|Commit messages|Secret scan"
+    "repo::Audit|Commit messages|Secret scan|Script lint"
     "frontend::Typecheck|Eslint|Formatting|Unused code"
 )
 # The base branch, the remote and the host's variables are in kit-config.sh, next to this script.
@@ -65,6 +65,7 @@ SHARED_CONFIG="$HERE/kit-config.sh"
     echo "Checks: cannot read $SHARED_CONFIG: kit-config.sh belongs next to this script" >&2
     exit 64
 }
+# shellcheck source=/dev/null
 . "$SHARED_CONFIG"
 
 usage() {
@@ -160,6 +161,7 @@ if [ "$RUN" = "--coverage" ]; then
 fi
 
 if [ "$RUN" = "--scheduled" ]; then
+    # shellcheck disable=SC2086
     bash scripts/debt-dashboard.sh $DASHBOARD_MODE --details
     exit $?
 fi
@@ -230,6 +232,7 @@ if [ -z "$PART" ] || [ "$PART" = "gate" ]; then
     # The expressions of the ratchet rows against their fixture: a row whose regex stopped matching fails here, not silently.
     # It reads no base, so it runs on a push to the main branch too.
     bash scripts/ci-ratchets.sh --self-test
+    # shellcheck disable=SC2086
     bash scripts/debt-dashboard.sh $DASHBOARD_MODE --offline --details
 fi
 if [ "$PART" = "gate" ]; then
@@ -253,6 +256,8 @@ TASKS=(
     "Eslint::npm run --silent lint"
     "Formatting::npm run --silent format"
     "Unused code::npm run --silent unused"
+    # The guards are shell and YAML themselves (tools/README.md, "script-lint.sh"): shellcheck and actionlint with their own baseline.
+    "Script lint::bash scripts/script-lint.sh"
 )
 if [ "$RUN" = "--main" ]; then
     # A deploying branch audits production dependencies only: an advisory in a development tool with no fix must not stop a hotfix.

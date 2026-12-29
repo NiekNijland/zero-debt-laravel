@@ -17,6 +17,9 @@
 # files: commit the result with the line [ratchet: script] instantiate the template in the message, and have the code
 # owner review it.
 
+# Single quotes hold literal text on purpose.
+# shellcheck disable=SC2016
+
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

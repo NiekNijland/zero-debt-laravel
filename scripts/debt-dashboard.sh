@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 
+# Single quotes hold literal text on purpose.
+# shellcheck disable=SC2016
+
 # >>> config: the project sets every value in this block; the example values are a PHP backend with a TypeScript frontend
 # Empty means: ci-ratchets.sh next to this script.
 RATCHET_SCRIPT=""
@@ -42,6 +45,10 @@ DOCS_MAX_AGE_DAYS=180
 # Ratchet rows with no zero target (--final does not fail them). The first three are fixed. Add a row's name, or cap-<key> for a cap,
 # only with a decision row in the plan: the evidence why zero is impossible, or the owner's pin of a major version.
 SHRINK_ONLY="comments test-doubles event-fake-all cap-dependencies-abandoned cap-ci-duration-minutes"
+# Ratchet rows that hold the size of a config, not debt: a healthy project has entries in them (test files left out of coverage, the
+# guard group left out of the test step, one local include of the analyser, skipLibCheck, a generated file the formatter skips, a
+# negated glob of the unused-code tool, a disabled line of a shell lint, the list a lint rule of the project keeps). --final does not fail them; each still only goes down.
+HELD_ROWS="frontend-test-excludes frontend-test-timeouts test-runner-flags analyser-local-includes tsconfig-exclude tsconfig-flags-off format-ignores unused-code-off ci-lint-disable guard-exemptions"
 # What the min row analyser-switches must reach: the number of switches the catalog names, added up over the configs that hold
 # them (the example: 7 in phpstan.neon and 11 in tsconfig.json). --final fails the row below this number, and without a number.
 ANALYSER_SWITCHES_TARGET=18
@@ -77,6 +84,7 @@ SHARED_CONFIG="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/kit-config.sh"
     echo "Dashboard: cannot read $SHARED_CONFIG: kit-config.sh belongs next to this script" >&2
     exit 64
 }
+# shellcheck source=/dev/null
 . "$SHARED_CONFIG"
 
 set -uo pipefail
@@ -323,16 +331,16 @@ missing_input() {
     # A package manager that is not installed prints nothing, and a sum of two counts ($(( a + b ))) reads the empty one as 0.
     local manager
     for manager in composer npm pnpm yarn; do
-        if printf '%s' "$1" | grep -E -q "(^|[|&;(\`[:space:]])$manager[[:space:]]" && ! command -v "$manager" > /dev/null 2>&1; then
+        if grep -E -q "(^|[|&;(\`[:space:]])${manager}[[:space:]]" <<< "$1" && ! command -v "$manager" > /dev/null 2>&1; then
             printf '%s is not installed on this machine' "$manager"
             return 0
         fi
     done
-    if printf '%s' "$1" | grep -E -q '(^|[^A-Za-z-])(npm|pnpm|yarn)[[:space:]]+(outdated|ls|list)([^A-Za-z-]|$)|(^|[^A-Za-z-])npx[[:space:]]|node_modules/' && folder_missing node_modules; then
+    if grep -E -q '(^|[^A-Za-z-])(npm|pnpm|yarn)[[:space:]]+(outdated|ls|list)([^A-Za-z-]|$)|(^|[^A-Za-z-])npx[[:space:]]|node_modules/' <<< "$1" && folder_missing node_modules; then
         printf 'node_modules is missing or empty: install the dependencies first'
         return 0
     fi
-    if { printf '%s' "$1" | grep -E -q 'vendor/bin/' || { printf '%s' "$1" | grep -E -q '(^|[^A-Za-z-])composer[[:space:]]+(outdated|show)([^A-Za-z-]|$)' && ! printf '%s' "$1" | grep -q -e '--locked'; }; } && folder_missing vendor; then
+    if { grep -E -q 'vendor/bin/' <<< "$1" || { grep -E -q '(^|[^A-Za-z-])composer[[:space:]]+(outdated|show)([^A-Za-z-]|$)' <<< "$1" && ! grep -q -e '--locked' <<< "$1"; }; } && folder_missing vendor; then
         printf 'vendor is missing or empty: install the dependencies first'
         return 0
     fi
@@ -481,6 +489,8 @@ if [ -n "$RATCHETS" ]; then
             print_row ratchet "$name" "$value" 0 "ok"
         elif listed "$name" "$SHRINK_ONLY"; then
             print_row ratchet "$name" "$value" "-" "shrink-only"
+        elif listed "$name" "${HELD_ROWS:-}"; then
+            print_row ratchet "$name" "$value" "-" "held (a config, only goes down)"
         else
             OPEN=$((OPEN + 1))
             print_row ratchet "$name" "$value" 0 "OPEN"
@@ -565,9 +575,11 @@ else
     CUT=$(($(date +%s) - DOCS_MAX_AGE_DAYS * 86400))
     # An invalid pathspec makes git fail: the row is UNKNOWN then, never 0.
     DOCS_STATUS=0
+    # shellcheck disable=SC2086
     DOCS_TRACKED=$(git -c core.quotePath=false ls-files -- $DOCS_PATHS 2> /dev/null) || DOCS_STATUS=1
     DOCS_LOG=""
     if [ "$DOCS_STATUS" -eq 0 ]; then
+        # shellcheck disable=SC2086
         DOCS_LOG=$(git -c core.quotePath=false log --name-only --no-renames --format='@%ct' -- $DOCS_PATHS 2> /dev/null) || DOCS_STATUS=1
     fi
     if [ "$DOCS_STATUS" -ne 0 ]; then

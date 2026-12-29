@@ -101,6 +101,30 @@ jobs:
           tar -xzf gitleaks.tgz gitleaks
           sudo install -m 0755 gitleaks /usr/local/bin/gitleaks
           rm gitleaks.tgz gitleaks
+      - name: Install shellcheck
+        if: matrix.part == 'repo'
+        timeout-minutes: 5
+        env:
+          SHELLCHECK_VERSION: 0.12.0
+          SHELLCHECK_SHA256: 28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754
+        run: |
+          curl -sSfL -o shellcheck.txz "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+          echo "${SHELLCHECK_SHA256}  shellcheck.txz" | sha256sum -c -
+          tar -xJf shellcheck.txz --strip-components=1 "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
+          sudo install -m 0755 shellcheck /usr/local/bin/shellcheck
+          rm shellcheck.txz shellcheck
+      - name: Install actionlint
+        if: matrix.part == 'repo'
+        timeout-minutes: 5
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          curl -sSfL -o actionlint.tgz "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  actionlint.tgz" | sha256sum -c -
+          tar -xzf actionlint.tgz actionlint
+          sudo install -m 0755 actionlint /usr/local/bin/actionlint
+          rm actionlint.tgz actionlint
       - name: Run one part of the checks
         timeout-minutes: 25
         run: bash scripts/checks.sh --part ${{ matrix.part }}
@@ -185,6 +209,30 @@ jobs:
         if: matrix.part == 'frontend'
         timeout-minutes: 5
         run: npm ci --no-audit --no-fund
+      - name: Install shellcheck
+        if: matrix.part == 'repo'
+        timeout-minutes: 5
+        env:
+          SHELLCHECK_VERSION: 0.12.0
+          SHELLCHECK_SHA256: 28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754
+        run: |
+          curl -sSfL -o shellcheck.txz "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+          echo "${SHELLCHECK_SHA256}  shellcheck.txz" | sha256sum -c -
+          tar -xJf shellcheck.txz --strip-components=1 "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
+          sudo install -m 0755 shellcheck /usr/local/bin/shellcheck
+          rm shellcheck.txz shellcheck
+      - name: Install actionlint
+        if: matrix.part == 'repo'
+        timeout-minutes: 5
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          curl -sSfL -o actionlint.tgz "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  actionlint.tgz" | sha256sum -c -
+          tar -xzf actionlint.tgz actionlint
+          sudo install -m 0755 actionlint /usr/local/bin/actionlint
+          rm actionlint.tgz actionlint
       - name: Run one part of the checks on the deploying branch
         timeout-minutes: 25
         run: bash scripts/checks.sh --main --part ${{ matrix.part }}
