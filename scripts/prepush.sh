@@ -19,6 +19,7 @@ esac
 MAIN="${1:-}"
 
 if [ -z "$MAIN" ]; then
+    # shellcheck source=/dev/null
     . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/kit-config.sh"
     BASE="${CHECK_BASE:-$DEFAULT_BASE_BRANCH}"
     BASE="${BASE#"$REMOTE"/}"

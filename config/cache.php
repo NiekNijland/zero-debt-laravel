@@ -17,5 +17,6 @@ return [
             'lock_table' => 'cache_locks',
         ],
     ],
+    'serializable_classes' => false,
     'prefix' => (string) env('CACHE_PREFIX', 'zero-debt-laravel-cache-'),
 ];

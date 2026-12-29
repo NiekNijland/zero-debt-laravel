@@ -26,10 +26,14 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::middleware([SubstituteBindings::class, SetLocale::class, HandleInertiaRequests::class, 'throttle:read'])->group(__DIR__ . '/../routes/web.php');
         },
     )
-    ->withCommands([__DIR__ . '/../app/Modules/Notes/Commands'])
+    ->withCommands([
+        __DIR__ . '/../app/Modules/Notes/Commands',
+        __DIR__ . '/../app/Modules/Release/Commands',
+    ])
     ->withEvents(discover: [__DIR__ . '/../app/Modules/*/Listeners'])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->api(prepend: [SetApiLocale::class]);
+        $middleware->redirectGuestsTo(static fn (): ?string => null);
         $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: SetApiLocale::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

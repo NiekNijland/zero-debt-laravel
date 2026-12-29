@@ -190,6 +190,12 @@ smoke:
     - |
       curl -sS --fail-with-body "$SMOKE_BASE_URL/en/about" | sed -n 's/.*<script data-page="app" type="application\/json">\(.*\)<\/script>.*/\1/p' | jq -e '.component == "page/show" and (.props.title | length > 0) and (.props.translations | length > 0)'
     - |
+      paths="$(php artisan app:smoke-paths)"
+      for path in $paths; do
+        status="$(curl -sS -o /dev/null -w '%{http_code}' "$SMOKE_BASE_URL$path")"
+        test "$status" -ge 100 && test "$status" -lt 500 || { echo "$path answered $status"; exit 1; }
+      done
+    - |
       status="$(curl -sS -o response.json -w '%{http_code}' -H 'Accept: application/json' "$SMOKE_BASE_URL/api/v1/notes")"
       test "$status" = 401
       jq -e '.message == "Unauthenticated."' response.json

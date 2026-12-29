@@ -22,6 +22,7 @@ This guide covers the starter itself: a JSON API for notes with localized pages 
 | Localized pages | `app/Modules/Localization`, `app/Http/Controllers/Web/Page`, `lang/`, `resources/js/pages/page` |
 | Frontend | `resources/js` (its own guide: `resources/js/AGENTS.md`), `resources/views/app.blade.php`, `app/Http/Middleware/HandleInertiaRequests.php`, `app/Providers/TypeScriptTransformerServiceProvider.php` |
 | Access | Sanctum and spatie/laravel-permission, `config/sanctum.php`, `config/permission.php`, `app/Models/User.php` |
+| Release | `app/Modules/Release` |
 | Limits and strictness | `app/Providers`, `config/rate-limits.php` |
 
 Check that a route, module or action exists before a plan assumes it.
@@ -71,28 +72,33 @@ Every task has one way to do it. New code copies the example file, not the neigh
 | --- | --- | --- |
 | Action (business logic) | a class in `app/Modules/<Domain>/Actions`: `final readonly`, dependencies in the constructor, one public `handle()`, named verb and noun without the `Action` suffix (`tests/Unit/ActionNamingArchitectureTest.php`, `tests/Unit/FinalReadonlyArchitectureTest.php`) | `app/Modules/Notes/Actions/CreateNote.php` |
 | Banned call | a rule in `phpstan.neon` (`disallowedFunctionCalls`, `disallowedStaticCalls`, `disallowedMethodCalls`) with a message that names the replacement; `allowIn` only for a path with a reason | the `config()` rule in `phpstan.neon` |
+| Cache entry | an array or scalars, or a class that `serializable_classes` lists with everything it holds; every key carries a version like `:v1`, and the shape written under it is recorded (`tests/Unit/CacheAllowlistArchitectureTest.php`, `tests/Unit/CacheKeyVersionArchitectureTest.php`) | none yet: the first one of the project becomes the example |
 | Comments | none; the ratchet row `comments` fails a new one | `app/Modules/Notes/Actions/CreateNote.php` |
 | Config | `Config::string/integer/boolean/float/array('key')`, never `config()` or `env()` outside `config/`; the default lives in `config/*.php` | `app/Http/Requests/Api/Note/IndexRequest.php` |
 | Container | constructor injection, `handle()` for commands and seeders; never `app()` or `resolve()` in `app/` (`tests/Unit/ArchContainerTest.php`) | `app/Http/Controllers/Api/Note/StoreController.php` |
 | Controller | `final readonly`, one `__invoke`, named `<Area>/<Noun>/<Verb>Controller`; it reads validated input, calls one action or service and returns the response: no query, lock, transaction or model write, at most 40 lines (`tests/Unit/ArchHttpTest.php`, `tests/Unit/ThinControllersArchitectureTest.php`) | `app/Http/Controllers/Api/Note/StoreController.php` |
 | Current time | `now()`; never `time()`, `Carbon\Carbon` or `Date::now()` (PHPStan) | `phpstan.neon` |
 | Enum | backed by a string, UPPER_CASE cases (`tests/Unit/ArchClassShapeTest.php`) | `app/Modules/Notes/Enums/NotePermission.php` |
+| Environment | every key `env()` reads in `config/` is a line of `.env.example` and the other way round; the tests load that file and never a local `.env` (`tests/Unit/EnvExampleArchitectureTest.php`, `tests/Feature/HermeticBaseTest.php`) | `.env.example` |
 | File size | at most 400 lines per PHP file and 80 per method (`tests/Unit/FileSizeTest.php`, `tests/Unit/MethodSizeArchitectureTest.php`, no list) | `app/Modules/Notes/Services/NoteService.php` |
 | Frontend page | `Inertia::render('<folder>/<page>', <Name>Data)` from a controller and one file `resources/js/pages/<folder>/<page>.tsx` that destructures its typed props (`tests/Unit/InertiaPageArchitectureTest.php`, ESLint) | `resources/js/pages/page/show.tsx` |
 | Frontend text | a key of `lang/<locale>/ui.php` in both languages, read with `t("ui.key")` from `useTranslate` (the translation key test) | `resources/js/components/skip-link.tsx` |
 | Frontend types | `#[TypeScript]` on the Data class, generated into `resources/js/types/generated.ts`, never hand-written (`tests/Unit/TypeScriptAttributeArchitectureTest.php`, `tests/Feature/Providers/TypeScriptTransformerServiceProviderTest.php`) | `app/Modules/Localization/Data/PageData.php` |
+| HTTP call | `connectTimeout()` and `timeout()` on every outbound client (`tests/Unit/HttpTimeoutArchitectureTest.php`) | none yet: the first one of the project becomes the example |
 | JSON response | a `<Name>Data` DTO or a collection of them; never `response()->json()`, an array or an API resource (`tests/Unit/ArchJsonEndpointsTest.php`) | `app/Modules/Notes/Data/NoteData.php` |
 | Layout | the folder table in `app/AGENTS.md`; one module per domain (`tests/Unit/ModuleLayoutArchitectureTest.php`, `tests/Unit/OneModulePerDomainArchitectureTest.php`, no list) | `app/Modules/Notes/Actions/CreateNote.php` |
 | Locale | the URL carries it for pages, `X-Locale` or `Accept-Language` for the API; the middleware sets it | `app/Http/Middleware/SetLocale.php` |
 | Migration | a `down()` that undoes `up()`, an index that starts with every foreign key column, `timestampTz` columns (`tests/Feature/Database/MigrationShapeTest.php`, `tests/Feature/Database/ForeignKeyIndexTest.php`, `tests/Feature/Database/ColumnTypeTest.php`) | `database/migrations/2026_11_26_140000_create_notes_table.php` |
 | Model | `casts()` with immutable dates, `$fillable`, queries start at `Model::query()` (`tests/Unit/ArchModelsTest.php`, `tests/Unit/NoRawTableArchitectureTest.php`) | `app/Models/Note.php` |
 | Narrow a type | a check PHPStan verifies that throws at runtime; never an inline `@var`, `@phpstan-ignore` or `assert()` (`tests/Unit/NoInlineVarCastArchitectureTest.php`) | `app/Support/Translate.php` |
+| Queued job | a `$timeout` below the worker timeout, which is below `retry_after`; a unique job has a longer `$uniqueFor`; a stored payload of what the framework queues for every queued class still restores; nothing is queued without `ShouldQueue` (`tests/Unit/QueueTimeoutChainArchitectureTest.php`, `tests/Unit/QueueCallArchitectureTest.php`, `tests/Feature/QueuePayloadArchitectureTest.php`) | none yet: the first one of the project becomes the example |
 | Rate limit | `throttle:<limiter>` on the route, the limiter in one provider, its number in `config/rate-limits.php` (`tests/Feature/Http/RouteRateLimitCoverageTest.php`) | `app/Providers/RateLimitServiceProvider.php` |
 | Route | one HTTP verb for one single-action controller, a name, a limiter and a check (`tests/Unit/ArchHttpTest.php`) | `routes/api.php` |
+| Route open to guests | a route that changes state is behind `auth`, or on the list the test holds (`tests/Feature/Http/GuestWriteCoverageTest.php`) | `tests/Feature/Http/GuestWriteCoverageTest.php` |
 | Route permission | `can:` on the route, never a role name, never in the controller (`tests/Feature/Http/RoutePermissionCoverageTest.php`, `tests/Unit/ArchAuthorizationTest.php`) | `routes/api.php` |
 | Strictness switches | calls in `boot()` of the application provider and nowhere else; the config test asserts each | `app/Providers/AppServiceProvider.php` |
 | Test | the lowest honest tier, one spelling, helpers as static methods in `tests/Support` that mirror the test's path, a request to a named route through `route()` (`tests/AGENTS.md`, `tests/Unit/TestTierArchitectureTest.php`, `tests/Unit/BannedTestCallArchitectureTest.php`) | `tests/Feature/Http/Controllers/Api/Note/StoreControllerTest.php` |
-| Text | a key of `lang/` in both languages, read with `Translate::string()` | `app/Support/Translate.php` |
+| Text | a key of `lang/` in both languages with the same placeholders and, for a text that `trans_choice` chooses from or that states a condition such as `{0}`, the plural forms its language needs, read with `Translate::string()` (`tests/Feature/Lang/TranslationKeysTest.php`) | `app/Support/Translate.php` |
 | Validation | a form request with array rules, read with `$request->validated()`; never inline in a controller (`tests/Unit/FormRequestArchitectureTest.php`, `tests/Unit/ValidatedInputArchitectureTest.php`) | `app/Http/Requests/Api/Note/StoreRequest.php` |
 
 - A guard (architecture rule, baseline, suppression, skip, ignore) only shrinks. Never add an entry to make a build green: fix the code, or ask the code owner.

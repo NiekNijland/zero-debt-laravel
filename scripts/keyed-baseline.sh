@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 
+# Values that another script, or a name built at run time, reads.
+# shellcheck disable=SC2034
+
 # >>> config: one group of values per tool, chosen on the command line with --format <name>; FORMATS lists the names
-FORMATS="tsc knip"
+FORMATS="tsc knip lint"
 # FINDING_<name>: an extended regular expression: the lines of the command's output that are findings.
 # NORMALIZE_<name>: a sed -E expression that removes what moves when code above a finding changes: line and column numbers.
 # SECTION_<name>: empty, or an extended regular expression for a heading line. A finding is then written as
@@ -19,6 +22,11 @@ FINDING_knip='^[^[:space:]]'
 NORMALIZE_knip='s/[[:space:]]+$//; s/:[0-9]+:[0-9]+$//; s/[[:space:]]+/ /g'
 SECTION_knip='^[A-Z][A-Za-z ]+ \([0-9]+\)$'
 SKIP_knip='^Configuration hints'
+# lint: "file:line:column: message", the form of "shellcheck --format=gcc" and "actionlint -oneline" (script-lint.sh). actionlint
+# also writes a position inside a run: block in its message ("SC2086:info:1:6:"), which moves with the block and is removed too.
+FINDING_lint='^[^:]+:[0-9]+:[0-9]+: '
+NORMALIZE_lint='s/:[0-9]+:[0-9]+: /: /; s/(SC[0-9]+:[a-z]+):[0-9]+:[0-9]+:/\1:/'
+SECTION_lint=''
 # <<< config
 
 set -uo pipefail

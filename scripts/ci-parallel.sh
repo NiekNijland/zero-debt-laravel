@@ -42,6 +42,7 @@ LOG_DIR="$(mktemp -d)"
 NAMES=()
 RUNNERS=()
 
+# shellcheck disable=SC2329
 stop_all() {
     local runner file
     for file in "$LOG_DIR"/*.pid "$LOG_DIR"/*.wd; do

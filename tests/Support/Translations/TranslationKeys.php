@@ -75,16 +75,4 @@ final class TranslationKeys
 
         return array_values(array_unique($used));
     }
-
-    /**
-     * @return list<string>
-     */
-    public static function placeholders(string $text): array
-    {
-        preg_match_all('/:[a-z_]+/i', $text, $matches);
-        $names = array_map(mb_strtolower(...), $matches[0]);
-        sort($names);
-
-        return $names;
-    }
 }

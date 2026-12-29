@@ -13,6 +13,7 @@ return [
             'connection' => null,
             'table' => 'jobs',
             'queue' => 'default',
+            'worker_timeout' => 60,
             'retry_after' => 90,
             'after_commit' => true,
         ],

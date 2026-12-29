@@ -4,15 +4,20 @@ declare(strict_types=1);
 
 namespace Tests\Support\Architecture;
 
+use Closure as Callback;
+use Illuminate\Support\Facades\App;
 use Override;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\ArrowFunction;
 use PhpParser\Node\Expr\Assign;
+use PhpParser\Node\Expr\CallLike;
 use PhpParser\Node\Expr\ClassConstFetch;
 use PhpParser\Node\Expr\Closure;
 use PhpParser\Node\Expr\FuncCall;
+use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\PropertyFetch;
+use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Identifier;
@@ -24,6 +29,7 @@ use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Property;
 use PhpParser\Node\UnionType;
+use PhpParser\NodeFinder;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitorAbstract;
 use WeakMap;
@@ -46,13 +52,14 @@ final readonly class TypedReceivers
      * @param array<array-key, Node> $statements resolved statements
      * @param list<string> $types fully qualified type names, without a leading backslash
      * @param list<string> $containerKeys the strings that `app()` resolves to such an object (`'events'`, `'log'`, `'db'`)
+     * @param (Callback(Expr, Callback(Expr): bool): bool)|null $yields says whether a call returns such an object; the second argument says whether an expression holds one
      */
-    public static function in(array $statements, array $types, array $containerKeys = []): self
+    public static function in(array $statements, array $types, array $containerKeys = [], ?Callback $yields = null): self
     {
         $held = new WeakMap();
         $reader = new self($types, $held, $containerKeys);
 
-        new NodeTraverser(new class($reader, $held, $types) extends NodeVisitorAbstract
+        new NodeTraverser(new class($reader, $held, $types, $yields) extends NodeVisitorAbstract
         {
             /** @var list<list<string>> property names that hold the type, one entry per class on the way down */
             private array $properties = [];
@@ -63,8 +70,9 @@ final readonly class TypedReceivers
             /**
              * @param WeakMap<Node, true> $held
              * @param list<string> $types
+             * @param (Callback(Expr, Callback(Expr): bool): bool)|null $yields
              */
-            public function __construct(private readonly TypedReceivers $reader, private readonly WeakMap $held, private readonly array $types)
+            public function __construct(private readonly TypedReceivers $reader, private readonly WeakMap $held, private readonly array $types, private readonly ?Callback $yields)
             {
             }
 
@@ -119,12 +127,17 @@ final readonly class TypedReceivers
             {
                 $names = array_values(array_diff($this->currentVariables(), [$name]));
 
-                if (($value instanceof Variable || $value instanceof PropertyFetch || $value instanceof FuncCall) && $this->holds($value)) {
+                if ($this->holds($value) || $this->yields($value)) {
                     $names[] = $name;
                 }
 
                 array_pop($this->variables);
                 $this->variables[] = $names;
+            }
+
+            private function yields(Expr $value): bool
+            {
+                return $this->yields instanceof Callback && ($this->yields)($value, fn (Expr $receiver): bool => $this->holds($receiver));
             }
 
             /**
@@ -167,6 +180,13 @@ final readonly class TypedReceivers
                                 $names[] = $parameter->var->name;
                             }
                         }
+                    }
+                }
+
+                foreach (new NodeFinder()->findInstanceOf($class->stmts, Assign::class) as $assign) {
+                    if ($assign->var instanceof PropertyFetch && $assign->var->var instanceof Variable && $assign->var->var->name === 'this'
+                        && $assign->var->name instanceof Identifier && $this->yields($assign->expr)) {
+                        $names[] = $assign->var->name->toString();
                     }
                 }
 
@@ -221,7 +241,30 @@ final readonly class TypedReceivers
     {
         return match (true) {
             $receiver instanceof Variable, $receiver instanceof PropertyFetch => isset($this->held[$receiver]),
-            $receiver instanceof FuncCall => $receiver->name instanceof Name && $receiver->name->toLowerString() === 'app' && $this->resolvesFromContainer(($receiver->getArgs()[0] ?? null)?->value),
+            $receiver instanceof FuncCall => $receiver->name instanceof Name && in_array($receiver->name->toLowerString(), ['app', 'resolve'], true) && $this->resolvesFromContainer($this->firstArgument($receiver)),
+            $receiver instanceof MethodCall => $this->isMake($receiver->name) && $this->isContainer($receiver->var) && $this->resolvesFromContainer($this->firstArgument($receiver)),
+            $receiver instanceof StaticCall => $receiver->class instanceof Name && in_array($receiver->class->toString(), [App::class, 'App'], true)
+                && $this->isMake($receiver->name) && $this->resolvesFromContainer($this->firstArgument($receiver)),
+            default => false,
+        };
+    }
+
+    private function firstArgument(CallLike $call): ?Expr
+    {
+        return $call->isFirstClassCallable() ? null : ($call->getArgs()[0] ?? null)?->value;
+    }
+
+    private function isMake(Node $name): bool
+    {
+        return $name instanceof Identifier && in_array($name->toLowerString(), ['make', 'get', 'makewith'], true);
+    }
+
+    private function isContainer(Expr $receiver): bool
+    {
+        return match (true) {
+            $receiver instanceof FuncCall => $receiver->name instanceof Name && $receiver->name->toLowerString() === 'app' && $receiver->getArgs() === [],
+            $receiver instanceof PropertyFetch => $receiver->name instanceof Identifier && $receiver->name->toString() === 'app',
+            $receiver instanceof Variable => $receiver->name === 'app',
             default => false,
         };
     }

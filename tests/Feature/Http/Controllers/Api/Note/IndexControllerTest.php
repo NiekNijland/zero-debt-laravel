@@ -39,4 +39,5 @@ it('refuses a user without the permission', function (): void {
 
 it('refuses a guest', function (): void {
     $this->getJson(route('notes.index'))->assertUnauthorized();
+    $this->get(route('notes.index'))->assertUnauthorized();
 });

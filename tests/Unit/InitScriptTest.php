@@ -32,7 +32,7 @@ $template = static function (): string {
     foreach (RecursiveFiles::in($root) as $entry) {
         $path = mb_substr($entry->getPathname(), mb_strlen($root) + 1);
 
-        if (preg_match('#^(vendor/|node_modules/|public/build/|build/|storage/|\.git/|\.phpunit\.cache/|\.composer-cache/|bootstrap/cache/|coverage\.xml$|\.env$)#', $path) !== 1) {
+        if (preg_match('#^(vendor/|node_modules/|public/build/|build/|storage/|\.git/|\.phpunit\.cache/|\.composer-cache/|\.cache/|bootstrap/cache/|coverage\.xml$|\.env$)#', $path) !== 1) {
             $copy[$path] = (string) file_get_contents($entry->getPathname());
         }
     }
@@ -201,7 +201,7 @@ it('removes the demo module Notes and every reference to it, so the project star
             ->and($remaining['routes/api.php'])->toBe("<?php\n\ndeclare(strict_types=1);\n")
             ->and($remaining['database/seeders/DatabaseSeeder.php'])->not->toContain('Notes')
             ->and($remaining['tests/Feature/Database/Seeders/DatabaseSeederTest.php'])->toContain('seeds nothing')
-            ->and($remaining['bootstrap/app.php'])->not->toContain('Commands')
+            ->and($remaining['bootstrap/app.php'])->toContain('Release/Commands')
             ->and($remaining['.github/workflows/kit-checks.yml'])->toContain('Smoke, a page answers with its Inertia page object')
             ->and($remaining['.github/workflows/kit-checks.yml'])->not->toContain('Smoke, the API refuses')
             ->and($remaining['.github/workflows/kit-checks.yml'])->toContain('  scheduled:')

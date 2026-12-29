@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 
+# Values that another script, or a name built at run time, reads.
+# shellcheck disable=SC2034
+
 # >>> config: the project sets every value in this block; the example values are a PHP backend with a TypeScript frontend
 # Comma lists of tracked folders or files. A trailing ? means "may be missing". Empty means "none". Every row reads tracked files only
 # (git grep, git ls-files), so the generated, untracked files of a framework (bootstrap/cache, storage) are never counted: a folder
@@ -40,7 +43,24 @@ LINT_BASELINE=""
 # The folder with the keyed baselines that keyed-baseline.sh writes, one file per check.
 KEYED_BASELINES="baselines?"
 CI_FILES=".github/workflows?,.gitlab-ci.yml?,bitbucket-pipelines.yml?,scripts"
+# The configs the weakening rows read. A file the project keeps elsewhere is named here; a missing file (?) counts 0.
+TEST_RUNNER_CONFIG="phpunit.xml?,phpunit.xml.dist?"
+FRONTEND_TEST_CONFIG="vitest.config.ts?,vitest.config.mts?,vite.config.ts?"
+FORMATTER_IGNORE=".prettierignore?"
+UNUSED_CONFIG="knip.json?,knip.jsonc?"
+SECRET_SCAN_IGNORE=".gitleaksignore?"
+SECRET_SCAN_CONFIG=".gitleaks.toml?"
+JS_MANIFEST="package.json?"
+# The folders whose guards can hold an exemption list: the guard tests, their detector classes and the linter rules of the project.
+GUARD_PATHS="tests/Support?,tests/Guards?,tests/Architecture?,tests/Unit?,tools/eslint?"
+# The budgets of bundle-budget.mjs: checked for weakening only (below), so a new page or a lower budget is free.
+BUNDLE_BUDGETS="scripts/bundle-budgets.json?"
 # The values that other scripts read too (the caps file, the base branch, the remote) are in kit-config.sh, next to this script.
+# Any change to these files needs the tag [ratchet: script]: the scripts, the code-owners files, the pipeline, and the configs
+# that decide what a check sees, where no row sees every weakening (04-guards.md, point 22).
+# The baselines (ANALYSER_BASELINE, LINT_BASELINE, KEYED_BASELINES, SECRET_SCAN_IGNORE), the manifests (AUDIT_MANIFEST,
+# JS_MANIFEST) and BUNDLE_BUDGETS are not listed: a change that only shrinks debt or bumps a dependency is free, and only a
+# change that can weaken a check needs a tag (tools/README.md, "What a run checks"). ci/CODEOWNERS.example lists both sets.
 GUARDED_FILES=".gitattributes,eslint.config.js?,vitest.config.ts?,vite.config.ts?,tsconfig.json?,.node-version?,CODEOWNERS?,.github/CODEOWNERS,docs/CODEOWNERS?,.gitlab/CODEOWNERS?,scripts/kit-config.sh?,scripts/debt-dashboard.sh?,scripts/ci-commit-messages.sh?,scripts/ci-parallel.sh?,scripts/keyed-baseline.sh?,scripts/audit-gate.sh?,scripts/mutation.sh?,scripts/checks.sh?,bitbucket-pipelines.yml?,.github/workflows?,.gitlab-ci.yml?"
 # The rows that never go below 0 but still take an override at 0 (a reason that is itself a decision: a justified comment, a pinned
 # major, an abandoned package with no replacement, a dated advisory exception whose commit names the advisory, and the first measurement
@@ -55,6 +75,7 @@ SHARED_CONFIG="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/kit-config.sh"
     echo "Ratchets: cannot read $SHARED_CONFIG: kit-config.sh belongs next to this script" >&2
     exit 64
 }
+# shellcheck source=/dev/null
 . "$SHARED_CONFIG"
 
 table() {
@@ -69,7 +90,7 @@ formatter-rules                        min  grep   @FORMATTER_CONFIG  @FORMATTER
 advisory-block                         min  grep   @AUDIT_MANIFEST  "roave/security-advisories"[[:space:]]*:[[:space:]]*"dev-latest"
 audit-ignore                           max  json   @AUDIT_MANIFEST  count? config.audit.ignore
 audit-exceptions                       max  json   @AUDIT_EXCEPTIONS  count? exceptions
-test-skip                              max  grep   @TEST_SKIP_PATHS,:(exclude)*.md  [})]->(skip[A-Za-z]*|todo)\(|^[[:space:]]*->(skip[A-Za-z]*|todo)\(|(^|[^A-Za-z0-9_>:$\\])todo\(|markTest(Skipped|Incomplete)\(|#\[Requires|@requires[[:space:]]
+test-skip                              max  grep   @TEST_SKIP_PATHS,:(exclude)*.md  [})]->(skipOn[A-Za-z]+|skipLocally|onlyOn[A-Za-z]+|todo)\(|^[[:space:]]*->(skipOn[A-Za-z]+|skipLocally|onlyOn[A-Za-z]+|todo)\(|([})]|^[[:space:]]*)->skip\([[:space:]]*([)]|["'A-Za-z_\\!]|\$[A-Za-z0-9_>-]*[[:space:]]*,|$)|[}][)]->skip\([[:space:]]*\$[A-Za-z0-9_>-]*[)][[:space:]]*;|(^|[^A-Za-z0-9_>:$\\])todo\(|markTest(Skipped|Incomplete)\(|#\[Requires|@requires[[:space:]]
 test-doubles                           max  grep   @TEST_PATHS,:(exclude)*.md  (^|[^A-Za-z0-9_])(Mockery|m)::(mock|spy|namedMock|instanceMock)[[:space:]]*\(|[A-Za-z]::(shouldReceive|shouldHaveReceived|partialMock|spy)\(|(^|[^\\])\$this->(mock|spy|partialMock)\(|test\(\)->(mock|spy|partialMock)\(|(^|[^A-Za-z0-9_>:$\\])\\?(mock|spy)[[:space:]]*\(|(create(Configured|Partial)?(Mock|Stub)[A-Za-z]*|createTestProxy|getMock[A-Za-z]*|prophesize)\(
 event-fake-all                         max  grep   @TEST_PATHS,:(exclude)*.md  Event::fake(For)?\([[:space:]]*(\[[[:space:]]*\])?[[:space:]]*(\)|$)
 lint-disable                           max  grep   @SOURCE_PATHS,@TEST_PATHS,@FRONTEND_PATHS,:(exclude)*.md  eslint-disable|oxlint-disable|biome-ignore|deno-lint-ignore|istanbul ignore|v8 ignore|c8 ignore|/\*[[:space:]]*eslint[[:space:]]
@@ -78,7 +99,7 @@ lint-config-ignores                    max  block  @LINT_CONFIG  (?:ignores:\s*|
 lint-baseline                          max  json   @LINT_BASELINE  value *.*.count
 type-baseline                          max  grep   @KEYED_BASELINES  ^.
 ts-suppressions                        max  grep   @SOURCE_PATHS,@TEST_PATHS,@FRONTEND_PATHS,:(exclude)*.md  @ts-(expect-error|ignore|nocheck)
-frontend-test-skip                     max  grep   @SOURCE_PATHS,@TEST_PATHS,@FRONTEND_PATHS,:(exclude)*.md  (^|[^A-Za-z0-9_$.:>]|[^:]:|[^-]>)(((it|test|describe)(\.(concurrent|sequential|describe|parallel|serial))*\.(skip|todo|only|skipIf|runIf|fails|fixme)[(.])|((x|f)(it|test|describe)[(]))
+frontend-test-skip                     max  grep   @SOURCE_PATHS,@TEST_PATHS,@FRONTEND_PATHS,:(exclude)*.md  (^|[^A-Za-z0-9_$.:>]|[^:]:|[^-]>)(((it|test|describe)(\.(concurrent|sequential|describe|parallel|serial))*\.(skip|todo|only|skipIf|runIf|fails|fixme)[(.])|((x|f)(it|test|describe)[(][[:space:]]*(["'`]|[A-Za-z_$][A-Za-z0-9_.$]*[[:space:]]*,[[:space:]]*(async([[:space:]]+function|[[:space:]]*[(])|function|[(]))))
 comments                               max  grep   @SOURCE_PATHS,@TEST_PATHS,@FRONTEND_PATHS,:(exclude)*.md  (^|[][[:space:];{}(),])//|(^[[:space:]]*|[;{}(),][[:space:]]+)#([[:space:]]|$)|(^|[][[:space:];{}(),])/\*([^*]|\*[[:space:]]+[^@[:space:]*/])|(^|[][[:space:];{}(),])/\*[[:space:]]*$|^[[:space:]]*\*[[:space:]]+[^@[:space:]*]|<!--|\{\{--
 todo                                   max  grep   @SOURCE_PATHS,@TEST_PATHS,@FRONTEND_PATHS,:(exclude)*.md  (^|[^A-Za-z0-9_])(TODO|FIXME|HACK|XXX)([^A-Za-z0-9_]|$)|@todo
 ci-skipped-steps                       max  grep   @CI_FILES  \|\|[[:space:]]*(true|:|exit[[:space:]]+0|command[[:space:]]+true|/(usr/)?bin/true|[({][[:space:]]*(true|:|exit[[:space:]]+0))([^A-Za-z0-9_]|$)|;[[:space:]]*(exit[[:space:]]+0|true)([^A-Za-z0-9_]|$)|set[[:space:]]+\+e([^A-Za-z0-9_]|$)|continue-on-erro[r]:[[:space:]]*[^f"'[:space:]]|allow_failur[e]:[[:space:]]*([^f[:space:]]|$)
@@ -106,6 +127,34 @@ cap-docs-older-than-limit              max  json   @CAPS_FILE  value docs-older-
 cap-dependency-advisories              max  json   @CAPS_FILE  value dependency-advisories
 cap-dependencies-abandoned             max  json   @CAPS_FILE  value dependencies-abandoned
 cap-dependencies-majors-behind         max  json   @CAPS_FILE  value dependencies-majors-behind
+frontend-coverage-thresholds           min  sum    @FRONTEND_TEST_CONFIG  (statements|branches|functions|lines)[[:space:]]*:[[:space:]]*[0-9][0-9_.]*
+frontend-test-includes                 min  block  @FRONTEND_TEST_CONFIG  include:\s*\[([^\]]*)\] ["'`][^"'`]+["'`]
+frontend-test-excludes                 max  block  @FRONTEND_TEST_CONFIG  exclude:\s*\[([^\]]*)\] ["'`][^"'`]+["'`]|\.\.\.[A-Za-z_.]+
+frontend-test-timeouts                 max  sum    @FRONTEND_TEST_CONFIG  (testTimeout|hookTimeout|teardownTimeout|retry)[[:space:]]*:[[:space:]]*[0-9][0-9_]*
+test-runner-includes                   min  block  @TEST_RUNNER_CONFIG  (?:<include>|<testsuite\b[^>]*>)(.*?)(?:</include>|</testsuite>) <(?:directory|file)[\s>]
+test-runner-excludes                   max  block  @TEST_RUNNER_CONFIG  (<exclude>.*?</exclude>) <(?:directory|file|group|exclude)[\s>]
+test-runner-flags                      max  grep   @TEST_RUNNER_CONFIG,@FRONTEND_TEST_CONFIG,@AUDIT_MANIFEST,@JS_MANIFEST,@CI_FILES,:(exclude)*ci-ratchets.sh,:(exclude)*.md,:(exclude)*.stub  --exclude-(group|testsuite|filter)|--passWithNoTests|passWithNoTests[[:space:]]*:[[:space:]]*true
+test-strictness                        min  grep   @TEST_RUNNER_CONFIG,@FRONTEND_TEST_CONFIG  (failOn|beStrict)[A-Za-z]+="true"|requireCoverageMetadata="true"|(^|[{,])[[:space:]]*requireAssertions[[:space:]]*:[[:space:]]*true|(^|[{,])[[:space:]]*allowOnly[[:space:]]*:[[:space:]]*false
+analyser-paths                         min  neon   @ANALYSER_CONFIGS  parameters.paths?
+analyser-exclude-paths                 max  neon   @ANALYSER_CONFIGS  parameters.excludePaths?
+analyser-extensions                    min  grep   @ANALYSER_CONFIGS  ^[[:space:]]*-[[:space:]]+[^#[:space:]]*vendor/[^#[:space:]]*[.]neon
+analyser-local-includes                max  block  @ANALYSER_CONFIGS  (?:^|\n)includes:[^\S\n]*\n((?:[^\S\n]+[^\n]*\n|#[^\n]*\n|\n)*) -[^\S\n]+(?![^\n]*vendor/)[^\s#]+
+type-coverage-minimums                 min  sum    @ANALYSER_CONFIGS,@AUDIT_MANIFEST,@CI_FILES,:(exclude)*ci-ratchets.sh,:(exclude)*.md,:(exclude)*.stub  ^[[:space:]]+(return|param|property|constant|declare):[[:space:]]*[0-9]+|--min=[0-9]+([.][0-9]+)?
+tsconfig-include                       min  block  @TYPE_CHECKER_CONFIGS  "include"\s*:\s*\[([^\]]*)\] "[^"]+"
+tsconfig-exclude                       max  block  @TYPE_CHECKER_CONFIGS  "exclude"\s*:\s*\[([^\]]*)\] "[^"]+"
+tsconfig-flags-off                     max  grep   @TYPE_CHECKER_CONFIGS  (^|[{,])[[:space:]]*"(strict[A-Za-z]*|noImplicit[A-Za-z]+|noUnused[A-Za-z]+|noUnchecked[A-Za-z]+|noFallthroughCasesInSwitch|noPropertyAccessFromIndexSignature|exactOptionalPropertyTypes|forceConsistentCasingInFileNames|useUnknownInCatchVariables|alwaysStrict)"[[:space:]]*:[[:space:]]*false|(^|[{,])[[:space:]]*"(skipLibCheck|skipDefaultLibCheck|allowJs|allowUnreachableCode|allowUnusedLabels|noCheck)"[[:space:]]*:[[:space:]]*true
+formatter-excludes                     max  block  @FORMATTER_CONFIG  "(?:exclude|notPath|notName)"\s*:\s*\[([^\]]*)\] "[^"]+"
+format-ignores                         max  grep   @FORMATTER_IGNORE  ^[^#[:space:]]
+unused-code-ignores                    max  block  @UNUSED_CONFIG  "ignore[A-Za-z]*"\s*:\s*\[([^\]]*)\] "[^"]+"
+unused-code-off                        max  grep   @UNUSED_CONFIG  :[[:space:]]*"(off|warn)"|"![^"]+"
+tool-inline-ignores                    max  grep   @SOURCE_PATHS,@TEST_PATHS,@FRONTEND_PATHS,:(exclude)*.md  prettier-ignore|@formatter:off|@pint-ignore|knip-ignore|@lintignore
+secret-scan-ignores                    max  grep   @SECRET_SCAN_IGNORE  ^[^#[:space:]]
+secret-scan-allowlists                 max  grep   @SECRET_SCAN_CONFIG  ^[[:space:]]*\[+([A-Za-z]+[.])?allowlists?\]+|^[[:space:]]*(paths|regexes|commits|stopwords|disabledRules)[[:space:]]*=|^[[:space:]]*useDefault[[:space:]]*=[[:space:]]*false|^[[:space:]]*["']
+secret-scan-inline-allow               max  grep   .,:(exclude)*ci-ratchets.sh,:(exclude)*.md  gitleaks:allow
+audit-overrides                        max  grep   @CI_FILES,@AUDIT_MANIFEST,@JS_MANIFEST,.npmrc?,:(exclude)*ci-ratchets.sh,:(exclude)*.md,:(exclude)*.stub  --audit-level|--ignore-severity|--abandoned[=[:space:]]+ignore|--no-security-blocking|--no-blocking|COMPOSER_(AUDIT_ABANDONED|NO_AUDIT|NO_SECURITY_BLOCKING|NO_BLOCKING)|AUDIT_LEVEL|npm_config_audit|"abandoned"[[:space:]]*:[[:space:]]*"ignore"|"block-insecure"[[:space:]]*:[[:space:]]*false|^audit-level[[:space:]]*=|^audit[[:space:]]*=[[:space:]]*false
+package-overrides                      max  block  @JS_MANIFEST  "(?:overrides|resolutions)"\s*:\s*\{((?:[^{}]|\{[^{}]*\})*)\} "[^"]+"\s*:\s*"
+ci-lint-disable                        max  grep   .,:(exclude)*ci-ratchets.sh,:(exclude)*.md  shellcheck[[:space:]]+disable=|^disable=SC[0-9]|zizmor:[[:space:]]*ignore|actionlint[[:space:]].*[[:space:]]-ignore[=[:space:]]|-shellcheck=([[:space:]]|$)
+guard-exemptions                       max  block  @GUARD_PATHS  (?:const|let|var)\s+(?:[\w\\|?]+\s+)?\w*(?:EXEMPT|ALLOW|EXCLU|IGNOR|SKIP|WAIVE|GRANDFATHER|[Ee]xempt|[Aa]llow|[Ee]xclu|[Ii]gnor|[Ss]kip)\w*(?:\s*:[^=\n]+)?\s*=\s*(?:new\s+Set(?:<[^>]*>)?\(\s*)?[\[{](.*?)[\]}]\s*\)?\s*(?:as\s+const\s*)?;|->ignoring\(([^;]*?)\)(?=\s*(?:;|->)) '[^']*'|"[^"]*"|::class
 TABLE
 }
 
@@ -116,7 +165,8 @@ def nodes($keys): reduce $keys[] as $k ([.]; if $k == "*" then map(select(type =
 | ($op | endswith("?")) as $optional
 | ($op | rtrimstr("?")) as $kind
 | nodes($keys) as $found
-| if ($found | length) == 0 and ($keys | index("*") | not) and ($optional | not) then "missing key " + $path
+| if $kind == "flat" then ($found[] | paths(type != "object" and type != "array") as $p | getpath($p) as $v | ($p | map(tostring) | join(" > ")) + "\t" + ($v | tojson))
+  elif ($found | length) == 0 and ($keys | index("*") | not) and ($optional | not) then "missing key " + $path
   elif $kind == "value" then (if all($found[]; type == "number" and . >= 0 and . == floor and . <= 9007199254740991) then ($found | add // 0 | floor | tostring) else error("not a whole number at " + $path) end)
   elif $kind == "count" then (if all($found[]; type == "object" or type == "array") then ($found | map(length) | add // 0) else error("not a list at " + $path) end)
   elif $kind == "leaves" then ($found | map([.. | select(type != "object" and type != "array")] | length) | add // 0)
@@ -144,7 +194,16 @@ for (const key of keys) {
 }
 const leaves = (value) => (isBranch(value) ? Object.values(value).reduce((sum, child) => sum + leaves(child), 0) : 1);
 const sum = (numbers) => numbers.reduce((total, number) => total + number, 0);
-if (found.length === 0 && !keys.includes("*") && !optional) {
+const flat = (value, at) => {
+    if (isBranch(value)) {
+        Object.entries(value).forEach(([key, child]) => flat(child, [...at, key]));
+    } else {
+        console.log(at.join(" > ") + "\t" + JSON.stringify(value));
+    }
+};
+if (kind === "flat") {
+    found.forEach((value) => flat(value, []));
+} else if (found.length === 0 && !keys.includes("*") && !optional) {
     console.log("missing key " + path);
 } else if (kind === "value") {
     found.every((value) => Number.isInteger(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER) || fail("not a whole number at " + path);
@@ -193,7 +252,21 @@ foreach ($keys as $key) {
 $leaves = function (mixed $value) use (&$leaves): int {
     return is_array($value) ? array_sum(array_map($leaves, $value)) : 1;
 };
-if ($found === [] && ! in_array('*', $keys, true) && ! $optional) {
+$flat = function (mixed $value, array $at) use (&$flat): void {
+    if (! is_array($value)) {
+        echo implode(' > ', $at), "\t", json_encode($value), "\n";
+
+        return;
+    }
+    foreach ($value as $key => $child) {
+        $flat($child, [...$at, $key]);
+    }
+};
+if ($kind === 'flat') {
+    foreach ($found as $value) {
+        $flat($value, []);
+    }
+} elseif ($found === [] && ! in_array('*', $keys, true) && ! $optional) {
     echo 'missing key ' . $path, "\n";
 } elseif ($kind === 'value') {
     foreach ($found as $value) {
@@ -375,7 +448,12 @@ try {
                 }
                 $before = $tokens[significant($tokens, $i, -1)] ?? null;
                 $after = significant($tokens, $i, 1);
-                if ($kind === 'const' && is_array($before) && $before[0] === T_CONST && ($tokens[$after] ?? null) === '=') {
+                $declares = significant($tokens, $i, -1);
+                while (isset($tokens[$declares]) && (in_array(is_array($tokens[$declares]) ? $tokens[$declares][1] : $tokens[$declares], ['?', '|', '&', '(', ')'], true)
+                    || (is_array($tokens[$declares]) && in_array(token_name($tokens[$declares][0]), ['T_ARRAY', 'T_CALLABLE', 'T_STATIC', 'T_STRING', 'T_NAME_QUALIFIED', 'T_NAME_FULLY_QUALIFIED'], true)))) {
+                    $declares = significant($tokens, $declares, -1);
+                }
+                if ($kind === 'const' && is_array($tokens[$declares] ?? null) && $tokens[$declares][0] === T_CONST && ($tokens[$after] ?? null) === '=') {
                     [$expression] = collect($tokens, $after + 1, ';');
                     $total += leaves(evaluate($expression));
                     $seen[$token[1]] = true;
@@ -430,7 +508,7 @@ check_config_values() {
     for name in ANALYSER_SWITCHES REFACTOR_SETS FORMATTER_RULES; do
         line=$(grep "^$name=\"" "${BASH_SOURCE[0]}" | awk 'NR == 1')
         case "$line" in
-            *'\'* | *'$'* | *'`'*)
+            *\\* | *'$'* | *'`'*)
                 echo "Ratchets: $name in the config block holds a backslash, a dollar sign or a backtick: write [(] and [.] for a literal character (tools/README.md, config block)" >&2
                 return 1
                 ;;
@@ -450,6 +528,13 @@ have() {
 need() {
     echo "$1" >&2
     return 4
+}
+
+# lines_of <revision> <path>...: every line of the files under the paths. A path is a file or a folder.
+lines_of() {
+    local revision="$1"
+    shift
+    git -c core.quotePath=false grep -a -h -e '' "$revision" -- "$@" "${BINARY_EXCLUDES[@]}" || [ $? -eq 1 ]
 }
 
 json_count() {
@@ -487,7 +572,7 @@ count() {
             continue
         fi
         named=1
-        if git cat-file -e "$revision:${path%\?}" 2> /dev/null; then
+        if [ "${path%\?}" = "." ] || git cat-file -e "$revision:${path%\?}" 2> /dev/null; then
             present+=("${path%\?}")
         elif [ "${path%\?}" = "$path" ]; then
             echo "missing ${path}" >&2
@@ -515,6 +600,12 @@ count() {
                 echo 0
             fi
             ;;
+        sum)
+            result=$(git -c core.quotePath=false grep -a -h -o -E -e "$spec" "$revision" -- "${present[@]}" "${BINARY_EXCLUDES[@]}" ${filters[@]+"${filters[@]}"}) || status=$?
+            [ "$status" -le 1 ] || return 2
+            # The number a match ends with, in hundredths (99.5 counts 9950): every counter prints a whole number.
+            { grep -o -E '[0-9][0-9_]*([.][0-9]+)?$' <<< "$result" || [ $? -eq 1 ]; } | tr -d '_' | awk '{ total += $1 } END { printf "%.0f\n", total * 100 }'
+            ;;
         without)
             [ "${spec#* }" != "$spec" ] || {
                 echo "a without row needs two expressions: one for the file names, one for the line a file must hold" >&2
@@ -531,7 +622,8 @@ count() {
             ;;
         number)
             for path in "${present[@]}"; do
-                result=$(git show "$revision:$path" | { grep -o -E -e "$spec" || [ $? -eq 1 ]; } | awk 'NR == 1' | sed -E "s${SEPARATOR}^.*${spec}.*\$${SEPARATOR}\\1${SEPARATOR}") || return 2
+                # 20_000 is 20000: the separators of a number literal go before the expression reads the file.
+                result=$(git show "$revision:$path" | sed -E -e ':digits' -e 's/(^|[^A-Za-z0-9_])([0-9]+)_([0-9])/\1\2\3/' -e 't digits' | { grep -o -E -e "$spec" || [ $? -eq 1 ]; } | awk 'NR == 1' | sed -E "s${SEPARATOR}^.*${spec}.*\$${SEPARATOR}\\1${SEPARATOR}") || return 2
                 [[ "$result" =~ ^[0-9]+$ ]] || {
                     echo "missing number in $path" >&2
                     return 3
@@ -550,13 +642,9 @@ count() {
             ;;
         block)
             if have node; then
-                for path in "${present[@]}"; do
-                    git show "$revision:$path"
-                done | node -e "$(block_node)" -- "$spec"
+                lines_of "$revision" "${present[@]}" | node -e "$(block_node)" -- "$spec"
             elif have php; then
-                for path in "${present[@]}"; do
-                    git show "$revision:$path"
-                done | php -r "$(counter_php)" -- block "$spec"
+                lines_of "$revision" "${present[@]}" | php -r "$(counter_php)" -- block "$spec"
             else
                 need "a block row needs node or php on the runner; neither was found"
             fi
@@ -623,12 +711,15 @@ resolve_spec() {
     printf '%s' "$spec"
 }
 
+# The line that opens a table: "cat <<'TABLE'" here, "read -r -d '' RATCHETS <<'TABLE'" in an older script.
+TABLE_START="^[[:space:]]*(cat|read)[[:space:]].*<<-?[[:space:]]*['\"]?TABLE['\"]?([[:space:]]|\$)"
+
 table_of() {
-    awk "/^    cat <<'TABLE'\$/ { inside = 1; next } /^TABLE\$/ { inside = 0 } inside && NF"
+    awk -v start="$TABLE_START" '$0 ~ start { inside = 1; next } /^TABLE$/ { inside = 0 } inside && NF && !/^[[:space:]]*#/'
 }
 
 without_table() {
-    awk "/^    cat <<'TABLE'\$/ { inside = 1; print; next } /^TABLE\$/ { inside = 0 } !inside"
+    awk -v start="$TABLE_START" '$0 ~ start { inside = 1; print; next } /^TABLE$/ { inside = 0 } !inside'
 }
 
 uncovered() {
@@ -644,7 +735,7 @@ uncovered() {
             dot = match($0, /\.[^.\/]+$/)
             if (!dot || !(substr($0, dot + 1) in wanted)) next
             for (i = 1; i <= total; i++) {
-                if (roots[i] != "" && ($0 == roots[i] || index($0, roots[i] "/") == 1)) next
+                if (roots[i] != "" && (roots[i] == "." || $0 == roots[i] || index($0, roots[i] "/") == 1)) next
             }
             print
         }'
@@ -1042,6 +1133,184 @@ ci-skipped-steps 1 npm test ~OR~ :;
 ci-skipped-steps 1 npm test ~OR~ /bin/true;
 ci-skipped-steps 1 npm test ~OR~ ( exit 0 )
 ci-skipped-steps 1     allow_failur~E~:
+test-skip 1 })->skipOnCi();
+test-skip 1     ->skipOnWindows();
+test-skip 1 })->skipLocally();
+test-skip 1     ->skipLocally('slow');
+test-skip 1 })->onlyOnLinux();
+test-skip 1     ->onlyOnMac();
+test-skip 1 })->skip();
+test-skip 1     ->skip();
+test-skip 1 })->skip($isWindows, 'no posix');
+test-skip 1 })->skip($condition);
+test-skip 1     })->skip($this->isWindows);
+test-skip 0 })->skip($offset)->take(5)->get();
+test-skip 0 $rows = $query->where(fn ($q) => $q->whereNull('a'))->skip($offset);
+test-skip 1 })->skip(
+test-skip 1 })->skip(fn () => true);
+test-skip 1 })->skip(! extension_loaded('gd'), 'no gd');
+test-skip 1 })->skip("later");
+test-skip 0 $rows = User::query()->skip(10)->take(5)->get();
+test-skip 0         ->skip($this->offset)
+test-skip 0         ->skip($page * $perPage)
+test-skip 0 $items = collect($rows)->skipWhile(fn ($row) => $row === null);
+test-skip 0 $items = collect($rows)->skipUntil(1);
+frontend-test-skip 1 fit("x", () => {
+frontend-test-skip 1 xit(`x ${y}`, () => {
+frontend-test-skip 0     public function fit(int $width): int
+frontend-test-skip 0 map.current?.zoom(); fit(bounds);
+frontend-test-skip 1 fit(name, () => {
+frontend-test-skip 1 xit(title, function () {
+frontend-test-skip 1 fit(cases.name, async () => {
+frontend-test-skip 1 xit(name, async function () {
+frontend-test-skip 0 fit(bounds, options);
+frontend-test-skip 0 fit(width, height) {
+frontend-coverage-thresholds 40000             thresholds: { statements: 100, branches: 100, functions: 100, lines: 100 },
+frontend-coverage-thresholds 9950 lines: 99.5,
+frontend-coverage-thresholds 0 lines: -10,
+frontend-test-includes 2 include: ["src/**/*.test.ts", 'tools/**'],
+frontend-test-includes 0 included: ["a"],
+frontend-test-excludes 2 exclude: ["a/**", ...configDefaults.exclude],
+frontend-test-excludes 0 exclude: [],
+frontend-test-timeouts 500000 testTimeout: 5_000,
+frontend-test-timeouts 1000000 hookTimeout: 10000,
+frontend-test-timeouts 100000 teardownTimeout: 1000,
+frontend-test-timeouts 200 retry: 2,
+frontend-test-timeouts 0 retryDelayLabel: 2,
+test-runner-includes 3 <testsuite name="U">~NL~<directory>tests/Unit</directory>~NL~<file>tests/a.php</file>~NL~</testsuite>~NL~<source><include><directory suffix=".php">app</directory></include></source>
+test-runner-includes 0 <testsuites></testsuites>
+test-runner-excludes 3 <exclude>~NL~<directory>app/Legacy</directory>~NL~<file>app/a.php</file>~NL~</exclude>
+test-runner-excludes 2 <groups><exclude><group>slow</group></exclude></groups>
+test-runner-excludes 1 <exclude>tests/Unit/SlowTest.php</exclude>
+test-runner-excludes 0 <include><directory>app</directory></include>
+test-runner-flags 1 "vendor/bin/pest --exclude-group=arch"
+test-runner-flags 1 phpunit --exclude-testsuite Slow
+test-runner-flags 1 phpunit --exclude-filter Slow
+test-runner-flags 1 "test": "vitest run --passWithNoTests"
+test-runner-flags 1     passWithNoTests: true,
+test-runner-flags 0 pest --group=arch
+test-runner-flags@/a/ci-ratchets.sh 0 pest --exclude-group=arch
+test-strictness 4 <phpunit failOnRisky="true" failOnWarning="true" beStrictAboutOutputDuringTests="true" requireCoverageMetadata="true">
+test-strictness 0 <phpunit failOnRisky="false">
+test-strictness 1     expect: { requireAssertions: true },
+test-strictness 1 allowOnly: false,
+test-strictness 1 test: { allowOnly: false },
+test-strictness 1 requireAssertions: true,
+test-strictness 0     // requireAssertions: true,
+analyser-paths 2 parameters:~NL~    paths:~NL~        - app~NL~        - config
+analyser-paths 2 parameters:~NL~    paths: [app, config]
+analyser-paths 0 parameters:~NL~    level: 9
+analyser-exclude-paths 2 parameters:~NL~    excludePaths:~NL~        analyse:~NL~            - app/Legacy~NL~            - app/Old
+analyser-exclude-paths 1 parameters:~NL~    excludePaths:~NL~        - app/Legacy
+analyser-extensions 1     - vendor/phpstan/phpstan-strict-rules/rules.neon
+analyser-extensions 1     - %rootDir%/../../../vendor/phpstan/phpstan/conf/bleedingEdge.neon
+analyser-extensions 0     - phpstan.neon
+analyser-extensions 0     # - vendor/phpstan/phpstan-strict-rules/rules.neon
+analyser-local-includes 2 includes:~NL~    - vendor/a/extension.neon~NL~    - phpstan-ignores.neon~NL~~NL~    - ./more.neon~NL~parameters:~NL~    paths:~NL~        - app
+analyser-local-includes 0 parameters:~NL~    paths:~NL~        - app
+type-coverage-minimums 40000     type_coverage:~NL~        return: 100~NL~        param: 100~NL~        property: 100~NL~        constant: 100
+type-coverage-minimums 9500     declare: 95
+type-coverage-minimums 10000 "pest --type-coverage --min=100"
+type-coverage-minimums 0 return 100;
+tsconfig-include 2     "include": ["resources/js/**/*.ts", "vite.config.ts"],
+tsconfig-exclude 1     "exclude": ["resources/js/legacy"]
+tsconfig-exclude 0     "exclude": []
+tsconfig-flags-off 1     "strict": false,
+tsconfig-flags-off 1 {"strict": false}
+tsconfig-flags-off 1     "strictNullChecks": false,
+tsconfig-flags-off 1     "noImplicitAny": false,
+tsconfig-flags-off 1     "noUnusedLocals": false,
+tsconfig-flags-off 1     "noUncheckedIndexedAccess": false,
+tsconfig-flags-off 1     "noFallthroughCasesInSwitch": false,
+tsconfig-flags-off 1     "noPropertyAccessFromIndexSignature": false,
+tsconfig-flags-off 1     "exactOptionalPropertyTypes": false,
+tsconfig-flags-off 1     "forceConsistentCasingInFileNames": false,
+tsconfig-flags-off 1     "useUnknownInCatchVariables": false,
+tsconfig-flags-off 1     "alwaysStrict": false,
+tsconfig-flags-off 1 {"skipLibCheck": true}
+tsconfig-flags-off 1     "skipDefaultLibCheck": true,
+tsconfig-flags-off 1     "allowJs": true,
+tsconfig-flags-off 1     "allowUnreachableCode": true,
+tsconfig-flags-off 1     "allowUnusedLabels": true,
+tsconfig-flags-off 1     "noCheck": true,
+tsconfig-flags-off 0     "strict": true,
+tsconfig-flags-off 0     // "strict": false,
+tsconfig-flags-off 0     "allowJs": false,
+formatter-excludes 2     "exclude": ["app/Legacy", "app/Old"],
+formatter-excludes 1     "notPath": ["a.php"],
+formatter-excludes 1     "notName": ["*.stub"],
+formatter-excludes 0     "rules": {"yoda_style": false},
+format-ignores 1 resources/js/types/generated.ts
+format-ignores 0 # a note
+unused-code-ignores 2     "ignore": ["a", "b"],
+unused-code-ignores 1     "ignoreDependencies": ["a"],
+unused-code-ignores 0     "entry": ["a"],
+unused-code-off 1     "rules": { "files": "off" },
+unused-code-off 1     "exports": "warn",
+unused-code-off 1     "project": ["!src/generated.ts"],
+unused-code-off 0     "files": "error",
+tool-inline-ignores 1 // prettier-ignore
+tool-inline-ignores 1 // @formatter:off
+tool-inline-ignores 1 /** @pint-ignore */
+tool-inline-ignores 1 /* knip-ignore */
+tool-inline-ignores 1 /** @lintignore */
+tool-inline-ignores 0 const prettier = 1;
+secret-scan-ignores 1 abc123:config/app.php:generic-api-key:4
+secret-scan-ignores 0 # a note
+secret-scan-allowlists 1 [allowlist]
+secret-scan-allowlists 1 [[rules.allowlists]]
+secret-scan-allowlists 1 paths = []
+secret-scan-allowlists 1 regexes = [
+secret-scan-allowlists 1 commits = []
+secret-scan-allowlists 1 stopwords = []
+secret-scan-allowlists 1 disabledRules = ["generic-api-key"]
+secret-scan-allowlists 1 useDefault = false
+secret-scan-allowlists 1     '''tests/.*''',
+secret-scan-allowlists 1     "example",
+secret-scan-allowlists 1     'sample'
+secret-scan-allowlists 0 useDefault = true
+secret-scan-allowlists 0 [extend]
+secret-scan-inline-allow 1 $key = 'abc'; // gitleaks:allow
+secret-scan-inline-allow@/b/ci-ratchets.sh 0 gitleaks:allow
+audit-overrides 1 npm audit --audit-level=high
+audit-overrides 1 composer audit --ignore-severity=low
+audit-overrides 1 composer audit --abandoned=ignore
+audit-overrides 0 composer audit --abandoned=report
+audit-overrides 1 composer update --no-security-blocking
+audit-overrides 1 composer update --no-blocking
+audit-overrides 1 COMPOSER_AUDIT_ABANDONED=report
+audit-overrides 1 COMPOSER_NO_AUDIT=1
+audit-overrides 1 COMPOSER_NO_SECURITY_BLOCKING=1
+audit-overrides 1 COMPOSER_NO_BLOCKING=1
+audit-overrides 1 NPM_AUDIT_LEVEL: critical
+audit-overrides 1 npm_config_audit: "false"
+audit-overrides 1 {"config": {"audit": {"abandoned": "ignore"}}}
+audit-overrides 1     "block-insecure": false
+audit-overrides 1 audit-level=critical
+audit-overrides 1 audit=false
+audit-overrides 0 npm ci --no-audit
+package-overrides 2 {"overrides": {"a": "1.0.0", "b": {"c": "2.0.0"}}}
+package-overrides 1 {"pnpm": {"overrides": {"a": "1"}}}
+package-overrides 1 {"resolutions": {"a": "1"}}
+package-overrides 0 {"dependencies": {"a": "1"}}
+ci-lint-disable 1 # shellcheck disable=SC2086
+ci-lint-disable 1 disable=SC1091
+ci-lint-disable 1 run: x # zizmor: ignore[template-injection]
+ci-lint-disable 1 actionlint -no-color -ignore 'label .* is unknown'
+ci-lint-disable 1 actionlint -shellcheck=
+ci-lint-disable 1 actionlint -shellcheck= -color
+ci-lint-disable 0 actionlint -shellcheck=/usr/bin/shellcheck
+ci-lint-disable@/c/ci-ratchets.sh 0 shellcheck disable=SC2086
+guard-exemptions 2 private const array ALLOWED = ['a', 'b'];
+guard-exemptions 1 const EXEMPT = [App\Models\User::class];
+guard-exemptions 2 private const SKIPPED = ['app/a.php' => 'generated'];
+guard-exemptions 0 private const array BROAD_EXCEPTIONS = ['Throwable', 'Exception'];
+guard-exemptions 2 const allowedNames = new Set(["a", "b"]);
+guard-exemptions 1 const ignored: readonly string[] = ["a"];
+guard-exemptions 1 arch()->preset()->php()->ignoring('dd');
+guard-exemptions 2 arch()->expect('App')->toBeFinal()->ignoring([Foo::class, Bar::class])->group('arch');
+guard-exemptions 0 private const array LOG_FACADES = ['Log'];
+guard-exemptions 0 $allowed = ['a'];
 CASES
 }
 
@@ -1130,6 +1399,7 @@ selftest() {
     tmp=$(mktemp -d) || return 64
     witness="$tmp.witness"
     mkdir -p "$witness"
+    # shellcheck disable=SC2064
     trap "rm -rf \"$tmp\" \"$witness\"" EXIT
     cd "$tmp" || return 64
     git init -q . || return 64
@@ -1296,7 +1566,8 @@ selftest() {
                     ;;
             esac
             mkdir -p "$(dirname "$excl_target")"
-            printf '%s\n' "$excl_text" > "$excl_target"
+            # Appended: another row may exclude the same file, and each must find its own spelling there.
+            printf '%s\n' "$excl_text" >> "$excl_target"
             excl_rows+=("$row")
             excl_places+=("$excl_target|$excl_item")
             excl_specs+=("$spec")
@@ -1334,7 +1605,7 @@ selftest() {
         line=$(awk -v row="$row" '$1 == row { print; exit }' <<< "$definitions")
         [ -n "$line" ] || continue
         read -r name _ method _ spec <<< "$line"
-        [ "$method" = "grep" ] || continue
+        [ "$method" = "grep" ] || [ "$method" = "sum" ] || continue
         spec=$(resolve_spec "$spec" -) || continue
         base=$(grep -a -o -E -e "$spec" "$witness/$row.txt" 2> /dev/null)
         while IFS=$'\t' read -r member mutated; do
@@ -1350,7 +1621,7 @@ selftest() {
     local uncovered=""
     while read -r name _ method _ _; do
         [ -n "$name" ] || continue
-        case "$method" in grep | block | without) ;; *) continue ;; esac
+        case "$method" in grep | sum | block | without) ;; *) continue ;; esac
         case "$name" in cap-*) continue ;; esac
         case "$covered" in *" $name "*) ;; *) uncovered="$uncovered $name" ;; esac
     done <<< "$RATCHETS"
@@ -1367,6 +1638,7 @@ selftest() {
         selftest_fail "$tool_skipped case(s) were skipped because a counter tool (php or node) is missing on this runner: install it, or the rows they test are not tested"
     fi
     if [ "$kept_cases" -gt 0 ]; then
+        # shellcheck disable=SC2086,SC2116
         echo "Self-test: $kept_cases kit case(s) count differently under the config value(s) the project kept with a reason comment ($(echo $kept_names)): the kept value is the project's decision, so they are not failures."
     fi
     echo "Self-test: $ran cases run, $SELFTEST_FAILED wrong, $skipped skipped (no such row, or a counter tool is missing); $alt_total alternatives of the regex rows, $alt_missing without a case."
@@ -1394,6 +1666,7 @@ cd "$(git rev-parse --show-toplevel)"
 check_config_values || exit 64
 
 if [ "$MODE" = "--head" ]; then
+    echo "Ratchets: --head only prints the counts; it compares nothing and passes nothing." >&2
     STATUS=0
     LAST_REASON=""
     while read -r name direction method paths spec; do
@@ -1490,7 +1763,9 @@ if [ "$MODE" = "--guard" ]; then
 else
     SELF=$(git -c core.quotePath=false ls-files --full-name -- "$SCRIPT_DIR/$SCRIPT_NAME" 2> /dev/null)
 fi
-[ -n "$SELF" ] && git cat-file -e "$HEAD_SHA:$SELF" 2> /dev/null || fail "${SELF:-$SCRIPT_DIR/$SCRIPT_NAME} is not a committed file of this repository at the head (${HEAD_SHA:0:9}): commit it; on a branch that was cut before the scripts landed, merge the base branch first"
+if [ -z "$SELF" ] || ! git cat-file -e "$HEAD_SHA:$SELF" 2> /dev/null; then
+    fail "${SELF:-$SCRIPT_DIR/$SCRIPT_NAME} is not a committed file of this repository at the head (${HEAD_SHA:0:9}): commit it; on a branch that was cut before the scripts landed, merge the base branch first"
+fi
 SELF_CONFIG="$(dirname "$SELF")/kit-config.sh"
 
 BASE_SELF=""
@@ -1505,11 +1780,20 @@ fi
 
 BASE_TABLE=""
 BASE_CONFIG=""
+# A base table in an older form may use methods and expressions this script cannot count.
+BASE_OLDER=0
 if [ -n "$BASE_SELF" ]; then
+    git show "$BASE:$BASE_SELF" | grep "^    cat <<'TABLE'\$" > /dev/null || BASE_OLDER=1
     BASE_TABLE=$(git show "$BASE:$BASE_SELF" | table_of)
+    base_shared="$(dirname "$BASE_SELF")/kit-config.sh"
     BASE_CONFIG=$(
         git show "$BASE:$BASE_SELF" | config_of
-        git show "$BASE:$(dirname "$BASE_SELF")/kit-config.sh" 2> /dev/null | config_of
+        # A base without kit-config.sh reads the head's values of the shared keys its own block lacks.
+        if git cat-file -e "$BASE:$base_shared" 2> /dev/null; then
+            git show "$BASE:$base_shared" | config_of
+        else
+            config_of < "$SHARED_CONFIG"
+        fi
     )
 fi
 
@@ -1533,15 +1817,216 @@ overrides() {
 CHECKS_FAILED=0
 
 guarded() {
-    local label="$1" path="$2" allowed
-    allowed=$(overrides script "$path")
+    local label="$1" path="$2" tag="${3:-script}" allowed
+    allowed=$(overrides "$tag" "$path")
+    [ -n "$allowed" ] || [ "$tag" = "script" ] || allowed=$(overrides script "$path")
     if [ -n "$allowed" ]; then
         printf 'Script: %s, allowed\n%s\n' "$label" "$allowed"
     else
-        printf 'Script: %s. FAILS without [ratchet: script] <reason> in a commit that touches %s\n' "$label" "$path"
+        printf 'Script: %s. FAILS without [ratchet: %s] <reason> in a commit that touches %s\n' "$label" "$tag" "$path"
         printf '        (the first configuration of scripts that an earlier commit on the base copied needs the tag too: [ratchet: script] configure the installed scripts. Copy and configuration in one pull request need none.)\n'
         CHECKS_FAILED=1
     fi
+}
+
+# The files that are not in GUARDED_FILES because most changes to them tighten or are routine. Each function below prints what
+# in the head's version can weaken a check, and nothing for a change that cannot.
+
+# One line per entry of a list, "<entry><TAB><how often it may match>". A neon entry without a count may match any number.
+neon_entries() {
+    awk '
+    function add(t) {
+        if (t ~ /^count:[[:space:]]*[0-9]+[[:space:]]*(#.*)?$/) { sub(/^count:[[:space:]]*/, "", t); count = t + 0 } else if (t != "") key = key " " t
+    }
+    function flush() { if (open) print key "\t" (count == "" ? 1000000000 : count); open = 0 }
+    { sub(/\r$/, "") }
+    /^[[:space:]]*(#.*)?$/ { next }
+    { match($0, /^[[:space:]]*/); indent = RLENGTH; text = substr($0, indent + 1); gsub(/\t/, " ", text) }
+    # An emptied list ("key: []") is the key of the list, not a new entry.
+    text !~ /^-/ { sub(/:[[:space:]]*\[[[:space:]]*\][[:space:]]*(#.*)?$/, ":", text) }
+    open && indent > at { add(text); next }
+    { flush() }
+    text ~ /^-([[:space:]]|$)/ { open = 1; at = indent; key = ""; count = ""; sub(/^-[[:space:]]*/, "", text); add(text); next }
+    { print text "\t1" }
+    END { flush() }'
+}
+
+line_entries() {
+    awk '{ sub(/\r$/, "") } NF { print $0 "\t1" }'
+}
+
+# grown <base entries> <head entries>: every entry the head allows more often than the base does.
+grown() {
+    awk '
+    { parts = split($0, part, "\t"); key = substr($0, 1, length($0) - length(part[parts]) - 1) }
+    FILENAME == ARGV[1] { base[key] += part[parts]; next }
+    { head[key] += part[parts] }
+    END { for (key in head) if (head[key] > base[key]) print key }' "$1" "$2"
+}
+
+# A higher budget, a new or reworded exemption, a shared, deferred or forbidden entry that is gone, or another change to what is
+# measured. A budget for a new page and a lower budget are free.
+budgets_weakened() {
+    awk -F'\t' '
+    { split($1, part, " > "); top = part[1]; inbase = (FILENAME == ARGV[1]) }
+    top == "budgets" { if (inbase) budget[$1] = $2; else if (($1 in budget) && $2 + 0 > budget[$1] + 0) print $1; next }
+    top == "exempt" { if (inbase) exempt[$1] = $2; else if (!($1 in exempt) || exempt[$1] != $2) print $1; next }
+    top == "shared" || top == "deferred" || top == "forbidden" {
+        path = $1; gsub(/ > [0-9]+/, "", path)
+        if (inbase) need[path " " $2]++; else have[path " " $2]++
+        next
+    }
+    { if (inbase) was[$1 " " $2] = 1; else now[$1 " " $2] = 1 }
+    END {
+        for (key in need) if (have[key] < need[key]) print key " removed"
+        for (key in was) if (!(key in now)) print key
+        for (key in now) if (!(key in was)) print key
+    }' "$1" "$2"
+}
+
+# A manifest: everything but the runtime dependencies, the overrides (the row package-overrides) and the descriptive keys must stay as
+# it is, so a changed script entry or tool setting is seen. A version bump of any dependency is free; a development dependency that
+# is gone is not, because an analyser or linter extension can switch itself on by being installed. A development dependency that
+# comes from somewhere else than the registry (file:, link:, npm:, git, a URL) is not: any code can stand behind the name.
+manifest_weakened() {
+    awk -F'\t' '
+    BEGIN {
+        split("require dependencies peerDependencies optionalDependencies require-dev devDependencies", list, " ")
+        for (i in list) maps[list[i]] = 1
+        split("overrides resolutions suggest version name description keywords license authors author homepage private type support funding repository bugs engines packageManager", list, " ")
+        for (i in list) free[list[i]] = 1
+    }
+    { split($1, part, " > "); top = part[1]; inbase = (FILENAME == ARGV[1]) }
+    top in maps {
+        if (inbase && (top == "require-dev" || top == "devDependencies")) tool[part[2]] = 1
+        if (inbase && top == "devDependencies") npmtool[part[2]] = 1
+        if (inbase) spec[part[2]] = $2
+        if (!inbase) installed[part[2]] = 1
+        # A version range holds no ":" and no "/"; "workspace:" and "catalog:" point at what the repository already declares.
+        if (!inbase && (top == "devDependencies" || (part[2] in npmtool)) && $2 ~ /[:\/]/ && $2 !~ /^"(workspace|catalog):/ && spec[part[2]] != $2)
+            print "the development dependency " part[2] " now comes from " $2
+        next
+    }
+    (top in free) || (top == "pnpm" && part[2] == "overrides") { next }
+    { if (inbase) was[$1 " = " $2] = $1; else now[$1 " = " $2] = $1 }
+    END {
+        for (name in tool) if (!(name in installed)) print "the development dependency " name " is gone"
+        for (key in was) if (!(key in now)) print was[key]
+        for (key in now) if (!(key in was)) print now[key]
+    }' "$1" "$2"
+}
+
+# moved_entries <renames file>: the base's entries with the path of a renamed file replaced by its new path, so that
+# moving a file with its entries is no new entry. A path matches as a whole: at the start of an entry, or after a space, a quote or
+# "../" (a neon path is relative to its own file). One rename per entry, so two renames in a chain are not applied twice.
+moved_entries() {
+    awk '
+        FILENAME == ARGV[1] { split($0, pair, "\t"); if (pair[1] ~ /^R/) { n++; from[n] = pair[2]; to[n] = pair[3] } next }
+        {
+            for (i = 1; i <= n; i++) {
+                offset = 0
+                while ((at = index(substr($0, offset + 1), from[i])) > 0) {
+                    at += offset
+                    before = substr($0, 1, at - 1)
+                    after = substr($0, at + length(from[i]))
+                    if ((before == "" || before ~ /([[:space:]"\047]|(^|[[:space:]"\047\/])[.][.]\/)$/) && (after == "" || after ~ /^[[:space:]"\047:(]/)) {
+                        $0 = before to[i] after
+                        i = n
+                        break
+                    }
+                    offset = at
+                }
+            }
+            print
+        }' "$1" -
+}
+
+# list_rows <variable>: of the table on standard input, the rows whose paths name @<variable>.
+list_rows() {
+    awk -v token="@$1" '{ parts = split($4, part, ","); for (i = 1; i <= parts; i++) { sub(/\?$/, "", part[i]); if (part[i] == token) print $1 } }' | LC_ALL=C sort -u
+}
+
+# row_renamed <variable>: the pull request removes a row that reads the list and brings one under a new name. That is how a
+# first list gets past a row at 0 (tools/README.md), so a new file of it is a first measurement.
+row_renamed() {
+    local base head
+    base=$(list_rows "$1" <<< "$BASE_TABLE")
+    head=$(git show "$HEAD_SHA:$SELF" | table_of | list_rows "$1")
+    [ -n "$(LC_ALL=C comm -23 <(printf '%s\n' "$base") <(printf '%s\n' "$head"))" ] &&
+        [ -n "$(LC_ALL=C comm -13 <(printf '%s\n' "$base") <(printf '%s\n' "$head"))" ]
+}
+
+# weakening <kind> <tag> <path>: compare one file on the merge base and the head. A file that is gone is left to the rows. A new
+# list of exceptions is compared with an empty one (once the base has the script), so that entries cannot move into a new file.
+weakening() {
+    local kind="$1" tag="$2" path="$3" work found side revision added=0
+    git cat-file -e "$HEAD_SHA:$path" 2> /dev/null || return 0
+    if ! git cat-file -e "$BASE:$path" 2> /dev/null; then
+        case "$kind" in
+            budgets | manifest) return 0 ;;
+        esac
+        [ -n "$BASE_SELF" ] || return 0
+        case "$kind" in
+            json) ! row_renamed LINT_BASELINE || return 0 ;;
+            lines) ! row_renamed KEYED_BASELINES || return 0 ;;
+        esac
+        added=1
+    fi
+    ! git diff --quiet "$BASE" "$HEAD_SHA" -- "$path" || return 0
+    work=$(mktemp -d)
+    for side in base head; do
+        revision="$HEAD_SHA"
+        [ "$side" = "head" ] || revision="$BASE"
+        if [ "$side" = "base" ] && [ "$added" -eq 1 ]; then
+            : > "$work/base"
+            continue
+        fi
+        case "$kind" in
+            neon) git show "$revision:$path" | neon_entries > "$work/$side" ;;
+            lines) git show "$revision:$path" | line_entries > "$work/$side" ;;
+            comments) git show "$revision:$path" | { grep -v -E '^[[:space:]]*#' || [ $? -eq 1 ]; } | line_entries > "$work/$side" ;;
+            *) git show "$revision:$path" | json_count "flat ." > "$work/$side" ;;
+        esac || {
+            rm -rf "$work"
+            fail "cannot read $path on $side, so it cannot be checked for weakening"
+        }
+    done
+    case "$kind" in
+        neon | lines | json)
+            git -c core.quotePath=false diff -M --name-status --diff-filter=R "$BASE" "$HEAD_SHA" > "$work/renames"
+            moved_entries "$work/renames" < "$work/base" > "$work/moved"
+            mv "$work/moved" "$work/base"
+            ;;
+    esac
+    case "$kind" in
+        budgets) found=$(budgets_weakened "$work/base" "$work/head") ;;
+        manifest) found=$(manifest_weakened "$work/base" "$work/head") ;;
+        *) found=$(grown "$work/base" "$work/head") ;;
+    esac
+    rm -rf "$work"
+    [ -n "$found" ] || return 0
+    case "$kind" in
+        budgets | manifest) guarded "$path can weaken a check" "$path" "$tag" ;;
+        *) guarded "$path has a new or widened entry" "$path" "$tag" ;;
+    esac
+    printf '%s\n' "$found" | LC_ALL=C sort -u | awk 'NR <= 5 { print "        " substr($0, 1, 160) }'
+}
+
+# weakenings <kind> <tag> <comma list of files or folders>
+weakenings() {
+    local kind="$1" tag="$2" item file
+    local -a items=()
+    IFS=, read -ra items <<< "$3"
+    for item in ${items[@]+"${items[@]}"}; do
+        item="${item%\?}"
+        [ -n "$item" ] || continue
+        while IFS= read -r file; do
+            # Of a folder of baselines only the files keyed-baseline.sh writes are lists of findings: a JSON file there (a coverage
+            # floor) may change a line without adding anything.
+            [ "$kind" != "lines" ] || [ "${file%.json}" = "$file" ] || continue
+            [ -z "$file" ] || weakening "$kind" "$tag" "$file"
+        done <<< "$(git -c core.quotePath=false ls-tree -r --name-only "$HEAD_SHA" -- "$item")"
+    done
 }
 
 script_checks() {
@@ -1554,9 +2039,17 @@ script_checks() {
     IFS=, read -ra GUARDED <<< "$GUARDED_FILES"
     for path in ${GUARDED[@]+"${GUARDED[@]}"}; do
         path="${path%\?}"
-        git cat-file -e "$BASE:$path" 2> /dev/null || continue
+        # Without a script on the base this is the first run, and copy and configuration need no tag. After it, a new file
+        # counts as a change: a config that takes precedence over the one in use weakens a check by being added.
+        [ -n "$BASE_SELF" ] || git cat-file -e "$BASE:$path" 2> /dev/null || continue
         git diff --quiet "$BASE" "$HEAD_SHA" -- "$path" || guarded "$path changed" "$path"
     done
+    weakenings neon analyser-baseline "$ANALYSER_BASELINE"
+    weakenings json lint-baseline "$LINT_BASELINE"
+    weakenings lines type-baseline "$KEYED_BASELINES"
+    weakenings comments secret-scan-ignores "$SECRET_SCAN_IGNORE"
+    weakenings manifest script "$AUDIT_MANIFEST,$JS_MANIFEST"
+    weakenings budgets script "$BUNDLE_BUDGETS"
 }
 
 if [ "$MODE" = "--guard" ]; then
@@ -1606,16 +2099,28 @@ while read -r name direction method paths spec; do
     fi
 
     status=0
-    before=$(count "$BASE" "$base_method" "$base_spec" ${base_files[@]+"${base_files[@]}"} 2> "$ERRORS") || status=$?
-    [ "$status" -ne 4 ] || fail "$name: $(cat "$ERRORS")"
-    [ "$status" -eq 0 ] || [ "$status" -eq 3 ] || [ "$added" -eq 1 ] || fail "cannot count $name at the merge base: $(cat "$ERRORS")"
-    [ "$status" -eq 0 ] || before=0
-
-    status=0
     after=$(count "$HEAD_SHA" "$method" "$spec" ${files[@]+"${files[@]}"} 2> "$ERRORS") || status=$?
     [ "$status" -ne 4 ] || fail "$name: $(cat "$ERRORS")"
     [ "$status" -ne 3 ] || fail "$name: $(cat "$ERRORS") at the head. A list, file or key moved: update its row in $SELF, or mark the path with ? when it may be missing"
     [ "$status" -eq 0 ] || fail "cannot count $name at the head: $(cat "$ERRORS")"
+
+    # A count reads only the files of its row, so a row with the same definition over files that did not change
+    # counts the same on the merge base.
+    status=0
+    if [ "$added" -eq 0 ] && [ "$redefined" -eq 0 ] && [ "${#files[@]}" -gt 0 ] \
+        && git diff --quiet "$BASE" "$HEAD_SHA" -- "${files[@]%\?}" 2> /dev/null; then
+        before="$after"
+    else
+        before=$(count "$BASE" "$base_method" "$base_spec" ${base_files[@]+"${base_files[@]}"} 2> "$ERRORS") || status=$?
+        if [ "$status" -ne 0 ] && [ "$status" -ne 4 ] && [ "$BASE_OLDER" -eq 1 ] && [ "$redefined" -eq 1 ]; then
+            # The row is already a redefinition, which takes its own tag: compare the two trees with the head's definition.
+            status=0
+            before=$(count "$BASE" "$method" "$spec" ${files[@]+"${files[@]}"} 2> "$ERRORS") || status=$?
+        fi
+    fi
+    [ "$status" -ne 4 ] || fail "$name: $(cat "$ERRORS")"
+    [ "$status" -eq 0 ] || [ "$status" -eq 3 ] || [ "$added" -eq 1 ] || fail "cannot count $name at the merge base: $(cat "$ERRORS")"
+    [ "$status" -eq 0 ] || before=0
     [[ "$before" =~ ^[0-9]+$ && "$after" =~ ^[0-9]+$ ]] || fail "$name did not count to a number ($before, $after)"
 
     change=$((after - before))
@@ -1675,11 +2180,15 @@ while read -r name direction method paths spec; do
     status=0
     before=$(count "$BASE" "$method" "$spec" ${files[@]+"${files[@]}"} 2> "$ERRORS") || status=$?
     [ "$status" -ne 4 ] || fail "removed row $name: $(cat "$ERRORS")"
-    [ "$status" -eq 0 ] || [ "$status" -eq 3 ] || fail "cannot count the removed row $name at the merge base: $(cat "$ERRORS")"
-    [ "$status" -eq 0 ] || before=0
+    if [ "$status" -ne 0 ] && [ "$BASE_OLDER" -eq 1 ]; then
+        before="?"
+    else
+        [ "$status" -eq 0 ] || [ "$status" -eq 3 ] || fail "cannot count the removed row $name at the merge base: $(cat "$ERRORS")"
+        [ "$status" -eq 0 ] || before=0
+    fi
 
     allowed=""
-    if [ "$direction" = "max" ] && [ "$before" -eq 0 ]; then
+    if [ "$direction" = "max" ] && [ "$before" = 0 ]; then
         result="removed at 0"
     else
         allowed=$(overrides "$name" "$SELF")

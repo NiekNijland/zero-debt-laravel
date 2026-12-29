@@ -102,5 +102,24 @@ it('keeps debug output and unsafe functions out of every folder composer autoloa
     );
 
     expect($trees)->toContain('app', 'tests')
-        ->and(new ForbiddenFunctionGuard(new PhpFileInspector(), $root, $trees)->violations())->toBe([]);
+        ->and(new ForbiddenFunctionGuard(new PhpFileInspector(), $root, $trees, ['tests/Support/Architecture/QueuePayloadGuard.php'])->violations())->toBe([]);
+});
+
+it('allows unserialize in the file that restores payloads, and no other forbidden call there', function (): void {
+    $root = SourceSandbox::create([
+        'app/Restores.php' => "<?php\n\$a = unserialize(\$b);\ndump(\$a);\n",
+        'app/Other.php' => "<?php\n\$a = unserialize(\$b);\n",
+    ]);
+
+    try {
+        $violations = new ForbiddenFunctionGuard(new PhpFileInspector(), $root, ['app'], ['app/Restores.php'])->violations();
+    } finally {
+        SourceSandbox::remove($root);
+    }
+
+    sort($violations);
+
+    expect($violations)->toHaveCount(2)
+        ->and($violations[0])->toStartWith('app/Other.php:2: unserialize')
+        ->and($violations[1])->toStartWith('app/Restores.php:3: dump');
 });

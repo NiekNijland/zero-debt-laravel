@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 
+# Values that another script, or a name built at run time, reads.
+# shellcheck disable=SC2034
+
 # The values (and, below the block, the branch-name helpers) more than one script reads. ci-ratchets.sh, debt-dashboard.sh, ci-commit-messages.sh and checks.sh source this file
 # from the folder they are in. It is a guarded file: a change needs [ratchet: script] <reason>.
 

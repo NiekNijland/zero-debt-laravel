@@ -1,12 +1,16 @@
 import path from "node:path";
 
 import { RuleTester } from "eslint";
-import { describe, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import rule from "./kebab-case.js";
 
 RuleTester.describe = describe;
-RuleTester.it = it;
+RuleTester.it = (title, run) => {
+    it(title, () => {
+        expect(run).not.toThrow();
+    });
+};
 
 const filename = (file) => path.resolve(process.cwd(), file);
 

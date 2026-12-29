@@ -17,6 +17,9 @@
 # files: commit the result with the line [ratchet: script] instantiate the template in the message, and have the code
 # owner review it.
 
+# Single quotes hold literal text on purpose.
+# shellcheck disable=SC2016
+
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -295,7 +298,7 @@ rewrite_demo routes/api.php "no route" printf '<?php\n\ndeclare(strict_types=1);
 rewrite_demo bootstrap/app.php "no command folder of the module" sed -E '/app\/Modules\/Notes\/Commands/d'
 rewrite_demo .github/workflows/kit-checks.yml "the smoke steps of the notes API and the demo seeder" without_demo_smoke_steps
 rewrite_demo .github/workflows/kit-checks.yml "no demo seeder in the boot step" sed -E '/DemoUserSeeder/d'
-rewrite_demo docs/ci.md "the smoke job checks three things" sed -E 's#^The smoke job migrates and seeds .*$#The smoke job migrates and seeds a PostgreSQL 17 database, starts the built-in PHP server with the production drivers in its environment and checks three things: the application reports the cache, queue, session and database drivers of production; a page answers with its Inertia page object; the rate limit header is present. A project with an API route adds a step that signs in with a token and calls it.#'
+rewrite_demo docs/ci.md "the smoke job checks three things" sed -E 's#^The smoke job migrates and seeds .*$#The smoke job migrates and seeds a PostgreSQL 17 database, starts the built-in PHP server with the production drivers in its environment and checks four things: the application reports the cache, queue, session and database drivers of production; a page answers with its Inertia page object; the rate limit header is present; no path that `php artisan app:smoke-paths` prints answers with a server error. A project with an API route adds a step that signs in with a token and calls it.#'
 rewrite_demo docs/decisions/0001-one-backend-pattern.md "no notes module to replace" sed -E 's#a project that adopts the starter replaces the notes module with its own domain and keeps the rules#a project that adopts the starter adds its own domains and keeps the rules#'
 rewrite_demo app/AGENTS.md "no controller verb the project does not use, no example file of the notes" sed -E \
     -e '/^\| `(Destroy|Index|Store|Update)` \|/d' \
@@ -348,13 +351,13 @@ cat "$tmp" > README.md
 rm -f "$tmp"
 echo "  set        README.md: init block and badges removed"
 
-LEFT="$(grep -rIn --exclude-dir=vendor --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.phpunit.cache --exclude-dir=.composer-cache -e 'zero-debt/laravel' -e '@OWNER' -e 'NiekNijland/zero-debt-laravel' . | grep -v -e '^\./scripts/init\.sh' -e '^\./tests/Unit/InitScriptTest\.php' -e '^\./docs/' || [ "$?" -eq 1 ])"
+LEFT="$(grep -rIn --exclude-dir=vendor --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.phpunit.cache --exclude-dir=.composer-cache --exclude-dir=.cache -e 'zero-debt/laravel' -e '@OWNER' -e 'NiekNijland/zero-debt-laravel' . | grep -v -e '^\./scripts/init\.sh' -e '^\./tests/Unit/InitScriptTest\.php' -e '^\./docs/' || [ "$?" -eq 1 ])"
 if [ -n "$LEFT" ]; then
     printf '%s\n' "$LEFT" >&2
     fail "a placeholder is left in the files above"
 fi
 
-DEMO_LEFT="$(grep -rIn --exclude-dir=vendor --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.phpunit.cache --exclude-dir=.composer-cache --exclude-dir=storage -E 'App\\Modules\\Notes|App\\Models\\Note([^A-Za-z]|$)|NotePermission|NoteStatus|notes:issue-token|DemoUserSeeder|api/v1/notes|app/Modules/Notes|NotePolicy|NoteFactory' . | grep -v -e '^\./scripts/init\.sh' -e '^\./scripts/init/' -e '^\./tests/Unit/InitScriptTest\.php' -e '^\./coverage\.xml' || [ "$?" -eq 1 ])"
+DEMO_LEFT="$(grep -rIn --exclude-dir=vendor --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.phpunit.cache --exclude-dir=.composer-cache --exclude-dir=.cache --exclude-dir=storage -E 'App\\Modules\\Notes|App\\Models\\Note([^A-Za-z]|$)|NotePermission|NoteStatus|notes:issue-token|DemoUserSeeder|api/v1/notes|app/Modules/Notes|NotePolicy|NoteFactory' . | grep -v -e '^\./scripts/init\.sh' -e '^\./scripts/init/' -e '^\./tests/Unit/InitScriptTest\.php' -e '^\./coverage\.xml' || [ "$?" -eq 1 ])"
 if [ -n "$DEMO_LEFT" ]; then
     printf '%s\n' "$DEMO_LEFT" >&2
     fail "a reference to the demo module is left in the files above"

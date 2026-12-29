@@ -5,7 +5,14 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
     plugins: [react()],
     resolve: { alias: { "@": fileURLToPath(new URL("./resources/js", import.meta.url)) } },
+    envDir: false,
     test: {
+        allowOnly: false,
+        passWithNoTests: false,
+        expect: { requireAssertions: true },
+        restoreMocks: true,
+        unstubEnvs: true,
+        unstubGlobals: true,
         environment: "jsdom",
         globals: true,
         setupFiles: ["./vitest.setup.ts"],

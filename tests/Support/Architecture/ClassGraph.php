@@ -4,8 +4,19 @@ declare(strict_types=1);
 
 namespace Tests\Support\Architecture;
 
+use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
+use PhpParser\Node;
+use PhpParser\Node\Expr\Assign;
+use PhpParser\Node\Expr\AssignOp;
+use PhpParser\Node\Expr\AssignRef;
+use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
+use PhpParser\Node\Scalar\Int_;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\ClassMethod;
@@ -15,7 +26,7 @@ use ReflectionClass;
 use ReflectionMethod;
 
 /**
- * @phpstan-type Info array{name: string, path: string, line: int, kind: 'class'|'interface'|'trait', abstract: bool, parents: list<string>, uses: list<string>, methods: list<string>, callable: list<string>, properties: array<string, 'default'|'instance'>, attributes: list<string>}
+ * @phpstan-type Info array{name: string, path: string, line: int, kind: 'class'|'interface'|'trait', abstract: bool, parents: list<string>, uses: list<string>, methods: list<string>, callable: list<string>, properties: array<string, 'default'|'instance'>, values: array<string, int>, assigned: list<string>, attributes: list<string>, attributeValues: array<string, int>}
  */
 final readonly class ClassGraph
 {
@@ -66,6 +77,16 @@ final readonly class ClassGraph
         }
 
         return null;
+    }
+
+    /**
+     * @param Info $info
+     * @return bool whether the framework puts an instance on a queue: by a queue contract, or a broadcast that does not run at once
+     */
+    public function isQueued(array $info): bool
+    {
+        return $this->reaches($info, [ShouldQueue::class, ShouldQueueAfterCommit::class]) !== null
+            || ($this->reaches($info, [ShouldBroadcast::class]) !== null && $this->reaches($info, [ShouldBroadcastNow::class]) === null);
     }
 
     /**
@@ -122,6 +143,35 @@ final readonly class ClassGraph
     /**
      * @param Info $info
      */
+    public function number(array $info, string $property, string $attribute): ?int
+    {
+        foreach ($this->lineage($info) as $type) {
+            foreach ($type['attributeValues'] ?? [] as $name => $value) {
+                if (str_ends_with('\\' . $name, '\\' . $attribute)) {
+                    return $value;
+                }
+            }
+
+            if (isset($type['values'][$property])) {
+                return $type['values'][$property];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param Info $info
+     * @return bool whether the code of the class sets the property of its own object, or a caller can through the constructor
+     */
+    public function assigns(array $info, string $property): bool
+    {
+        return array_any($this->lineage($info), static fn (?array $type): bool => in_array($property, $type['assigned'] ?? [], true));
+    }
+
+    /**
+     * @param Info $info
+     */
     public function hasAttribute(array $info, string $shortName): bool
     {
         foreach ($this->lineage($info) as $type) {
@@ -157,32 +207,59 @@ final readonly class ClassGraph
         }
 
         $properties = [];
+        $values = [];
 
         foreach ($type->getProperties() as $property) {
             foreach ($property->props as $item) {
                 $properties[$item->name->toString()] = $item->default === null ? 'instance' : 'default';
+
+                if ($item->default instanceof Int_) {
+                    $values[$item->name->toString()] = $item->default->value;
+                }
             }
         }
 
+        $assigned = [];
         $constructor = $type->getMethod('__construct');
 
         foreach ($constructor->params ?? [] as $parameter) {
             if ($parameter->flags !== 0 && $parameter->var instanceof Variable && is_string($parameter->var->name)) {
                 $properties[$parameter->var->name] = 'instance';
+
+                $assigned[] = $parameter->var->name;
+
+                if ($parameter->default instanceof Int_) {
+                    $values[$parameter->var->name] = $parameter->default->value;
+                }
+            }
+        }
+
+        foreach (new NodeFinder()->find($type->getMethods(), static fn (Node $node): bool => $node instanceof Assign || $node instanceof AssignOp || $node instanceof AssignRef) as $assignment) {
+            $target = $assignment instanceof Assign || $assignment instanceof AssignOp || $assignment instanceof AssignRef ? $assignment->var : null;
+
+            if ($target instanceof PropertyFetch && $target->var instanceof Variable && $target->var->name === 'this' && $target->name instanceof Identifier) {
+                $assigned[] = $target->name->toString();
             }
         }
 
         $attributes = [];
+        $attributeValues = [];
 
         foreach ($type->attrGroups as $group) {
             foreach ($group->attrs as $attribute) {
                 $attributes[] = $attribute->name->toString();
+                $first = $attribute->args[0]->value ?? null;
+
+                if ($first instanceof Int_) {
+                    $attributeValues[$attribute->name->toString()] = $first->value;
+                }
             }
         }
 
         return [
             'name' => $type->namespacedName?->toString() ?? 'an anonymous class on line ' . $type->getStartLine(),
             'path' => $path,
+            'assigned' => $assigned,
             'line' => $type->getStartLine(),
             'kind' => $type instanceof Interface_ ? 'interface' : ($type instanceof Class_ ? 'class' : 'trait'),
             'abstract' => $type instanceof Class_ && $type->isAbstract(),
@@ -191,7 +268,9 @@ final readonly class ClassGraph
             'methods' => $type instanceof Interface_ ? [] : array_map(static fn (ClassMethod $method): string => $method->name->toLowerString(), $type->getMethods()),
             'callable' => $type instanceof Interface_ ? [] : array_values(array_map(static fn (ClassMethod $method): string => $method->name->toLowerString(), array_filter($type->getMethods(), static fn (ClassMethod $method): bool => $method->isPublic() && ! $method->isStatic() && ! $method->isAbstract()))),
             'properties' => $properties,
+            'values' => $values,
             'attributes' => $attributes,
+            'attributeValues' => $attributeValues,
         ];
     }
 
