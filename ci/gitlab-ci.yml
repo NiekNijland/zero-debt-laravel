@@ -9,7 +9,7 @@
 # The image is the official PHP image pinned by digest; every job installs the toolchain it needs with the setup list below. A project that
 # builds its own image (ci/ci-image.Dockerfile.example of the kit) replaces image and the setup list with it, and keeps the digest.
 
-image: php:8.4-cli-bookworm@sha256:93a0fed307238c5645ccff9d4b87625bd5b96fdfa987e243dab531fd6140bac8
+image: php:8.6-cli-bookworm@sha256:3afec3b5a1050347a82a9eeaafe48c707a1e877c4413f6d2867120e58b209df8
 
 variables:
   GIT_DEPTH: "0"

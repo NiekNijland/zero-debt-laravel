@@ -38,7 +38,7 @@ final class CiHostExamples
                 runs-on: ubuntu-24.04
                 timeout-minutes: 20
                 container:
-                  image: php:8.4@sha256:0000000000000000000000000000000000000000000000000000000000000000
+                  image: php:8.6@sha256:0000000000000000000000000000000000000000000000000000000000000000
                 strategy:
                   fail-fast: false
                   matrix:
@@ -79,7 +79,7 @@ final class CiHostExamples
                 runs-on: ubuntu-24.04
                 timeout-minutes: 20
                 container:
-                  image: php:8.4@sha256:0000000000000000000000000000000000000000000000000000000000000000
+                  image: php:8.6@sha256:0000000000000000000000000000000000000000000000000000000000000000
                 strategy:
                   fail-fast: false
                   matrix:
@@ -96,7 +96,7 @@ final class CiHostExamples
                 runs-on: ubuntu-24.04
                 timeout-minutes: 20
                 container:
-                  image: php:8.4@sha256:0000000000000000000000000000000000000000000000000000000000000000
+                  image: php:8.6@sha256:0000000000000000000000000000000000000000000000000000000000000000
                 env:
                   CHECK_BASE: ${{ github.base_ref }}
                   DB_HOST: database
@@ -121,7 +121,7 @@ final class CiHostExamples
                 runs-on: ubuntu-24.04
                 timeout-minutes: 20
                 container:
-                  image: php:8.4@sha256:0000000000000000000000000000000000000000000000000000000000000000
+                  image: php:8.6@sha256:0000000000000000000000000000000000000000000000000000000000000000
                 steps:
                   - uses: actions/checkout@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa # v7.0.1
                     with:
@@ -134,7 +134,7 @@ final class CiHostExamples
                 runs-on: ubuntu-24.04
                 timeout-minutes: 20
                 container:
-                  image: php:8.4@sha256:0000000000000000000000000000000000000000000000000000000000000000
+                  image: php:8.6@sha256:0000000000000000000000000000000000000000000000000000000000000000
                 env:
                   DB_HOST: database
                 services:
@@ -158,7 +158,7 @@ final class CiHostExamples
                 runs-on: ubuntu-24.04
                 timeout-minutes: 20
                 container:
-                  image: php:8.4@sha256:0000000000000000000000000000000000000000000000000000000000000000
+                  image: php:8.6@sha256:0000000000000000000000000000000000000000000000000000000000000000
                 permissions:
                   contents: read
                   actions: read

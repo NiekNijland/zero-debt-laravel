@@ -16,10 +16,10 @@ $rule = GitlabPipelineExamples::rule('merge_request_event');
 $checksRule = "  rules:\n" . $rule;
 
 dataset('GitLab pipelines that narrow a check or skip a run', [
-    'an image on a tag' => [fn (): string => CiExamples::change(GitlabPipelineExamples::pipeline(), 'image: php:8.4-cli-bookworm@sha256:93a0fed307238c5645ccff9d4b87625bd5b96fdfa987e243dab531fd6140bac8', 'image: php:8.4'), 'the pipeline uses the image `php:8.4`, not pinned by digest'],
-    'an image written as a map, on a tag' => [fn (): string => CiExamples::change(GitlabPipelineExamples::pipeline(), 'image: php:8.4-cli-bookworm@sha256:93a0fed307238c5645ccff9d4b87625bd5b96fdfa987e243dab531fd6140bac8', "image:\n  name: php:8.4"), 'the pipeline uses the image `php:8.4`, not pinned by digest'],
-    'no image' => [fn (): string => CiExamples::change(GitlabPipelineExamples::pipeline(), "image: php:8.4-cli-bookworm@sha256:93a0fed307238c5645ccff9d4b87625bd5b96fdfa987e243dab531fd6140bac8\n", ''), 'the pipeline sets no `image`'],
-    'a job image on a tag' => [fn (): string => GitlabPipelineExamples::inJob('smoke', "  stage: verify\n", "  stage: verify\n  image: php:8.4\n"), 'job `smoke` uses the image `php:8.4`, not pinned by digest'],
+    'an image on a tag' => [fn (): string => CiExamples::change(GitlabPipelineExamples::pipeline(), 'image: php:8.6-cli-bookworm@sha256:3afec3b5a1050347a82a9eeaafe48c707a1e877c4413f6d2867120e58b209df8', 'image: php:8.6'), 'the pipeline uses the image `php:8.6`, not pinned by digest'],
+    'an image written as a map, on a tag' => [fn (): string => CiExamples::change(GitlabPipelineExamples::pipeline(), 'image: php:8.6-cli-bookworm@sha256:3afec3b5a1050347a82a9eeaafe48c707a1e877c4413f6d2867120e58b209df8', "image:\n  name: php:8.6"), 'the pipeline uses the image `php:8.6`, not pinned by digest'],
+    'no image' => [fn (): string => CiExamples::change(GitlabPipelineExamples::pipeline(), "image: php:8.6-cli-bookworm@sha256:3afec3b5a1050347a82a9eeaafe48c707a1e877c4413f6d2867120e58b209df8\n", ''), 'the pipeline sets no `image`'],
+    'a job image on a tag' => [fn (): string => GitlabPipelineExamples::inJob('smoke', "  stage: verify\n", "  stage: verify\n  image: php:8.6\n"), 'job `smoke` uses the image `php:8.6`, not pinned by digest'],
     'a shallow clone' => [fn (): string => CiExamples::change(GitlabPipelineExamples::pipeline(), 'GIT_DEPTH: "0"', 'GIT_DEPTH: "1"'), 'clones with GIT_DEPTH `1`'],
     'a job without a maximum time' => [fn (): string => GitlabPipelineExamples::inJob('checks-main', "  timeout: 30 minutes\n", ''), 'job `checks-main` has no `timeout` written as `<N> minutes`'],
     'a maximum time that is the default of the host' => [fn (): string => GitlabPipelineExamples::inJob('smoke', 'timeout: 20 minutes', 'timeout: 360 minutes'), 'job `smoke` asks for 360 minutes, above the 120 the guard allows'],

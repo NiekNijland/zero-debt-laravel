@@ -47,7 +47,7 @@ final class CiRunnerExamples
                       fetch-depth: 0
                   - uses: shivammathur/setup-php@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb # v2
                     with:
-                      php-version: '8.4'
+                      php-version: '8.6'
                       extensions: mbstring, pdo_pgsql
                       tools: composer:v2
                   - uses: actions/setup-node@cccccccccccccccccccccccccccccccccccccccc # v7.1.0
@@ -93,7 +93,7 @@ final class CiRunnerExamples
                       fetch-depth: 0
                   - uses: shivammathur/setup-php@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb # v2
                     with:
-                      php-version: '8.4'
+                      php-version: '8.6'
                       extensions: mbstring, pdo_pgsql
                       tools: composer:v2
                   - uses: actions/setup-node@cccccccccccccccccccccccccccccccccccccccc # v7.1.0
@@ -126,7 +126,7 @@ final class CiRunnerExamples
                       fetch-depth: 0
                   - uses: shivammathur/setup-php@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb # v2
                     with:
-                      php-version: '8.4'
+                      php-version: '8.6'
                       extensions: mbstring, pdo_pgsql
                       tools: composer:v2
                       coverage: pcov
@@ -170,7 +170,7 @@ final class CiRunnerExamples
                       fetch-depth: 0
                   - uses: shivammathur/setup-php@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb # v2
                     with:
-                      php-version: '8.4'
+                      php-version: '8.6'
                       extensions: mbstring, pdo_pgsql
                       tools: composer:v2
                   - uses: actions/setup-node@cccccccccccccccccccccccccccccccccccccccc # v7.1.0
@@ -208,7 +208,7 @@ final class CiRunnerExamples
                       fetch-depth: 0
                   - uses: shivammathur/setup-php@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb # v2
                     with:
-                      php-version: '8.4'
+                      php-version: '8.6'
                       extensions: mbstring, pdo_pgsql
                       tools: composer:v2
                       coverage: pcov

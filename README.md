@@ -64,7 +64,7 @@ curl -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' http://loca
 
 Port 5432 taken? Set `DB_PORT=5433` in `.env`: `docker compose` and the application read it. The tests pin their own database settings in `phpunit.xml` and never read `.env`, so run them as `DB_PORT=5433 composer test`.
 
-Requirements: PHP 8.4 or later, Composer, Node (the version in `.node-version`) with npm, Docker (or any PostgreSQL 17 server with the credentials of `compose.yaml`), `pcov` for the coverage floor, `jq`, and `gitleaks` for the secret scan of the checks.
+Requirements: PHP 8.6 or later, Composer, Node (the version in `.node-version`) with npm, Docker (or any PostgreSQL 17 server with the credentials of `compose.yaml`), `pcov` for the coverage floor, `jq`, and `gitleaks` for the secret scan of the checks.
 
 | Command | What it does |
 | --- | --- |
