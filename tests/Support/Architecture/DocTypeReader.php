@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Support\Architecture;
 
+use Illuminate\Support\Arr;
 use PHPStan\PhpDocParser\Ast\PhpDoc\PhpDocNode;
 use PHPStan\PhpDocParser\Ast\Type\ArrayShapeNode;
 use PHPStan\PhpDocParser\Ast\Type\ArrayShapeUnsealedTypeNode;
@@ -42,7 +43,7 @@ final class DocTypeReader
      */
     public static function returned(string $doc): ?TypeNode
     {
-        return array_first(self::parse($doc)?->getReturnTagValues() ?? [])?->type;
+        return Arr::first(self::parse($doc)?->getReturnTagValues() ?? [])?->type;
     }
 
     /**
@@ -58,7 +59,7 @@ final class DocTypeReader
             }
         }
 
-        return array_first($node?->getVarTagValues() ?? [])?->type;
+        return Arr::first($node?->getVarTagValues() ?? [])?->type;
     }
 
     /**

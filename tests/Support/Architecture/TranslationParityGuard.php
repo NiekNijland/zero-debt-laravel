@@ -175,7 +175,7 @@ final readonly class TranslationParityGuard
                 $call instanceof StaticCall => $call->class instanceof Name && in_array($call->class->toString(), [Lang::class, 'Lang'], true),
                 default => $translators->holds($call->var) || ($call->var instanceof FuncCall && $call->var->name instanceof Name && $call->var->name->toLowerString() === 'trans'),
             };
-            $key = array_first($call->getArgs())?->value;
+            $key = Arr::first($call->getArgs())?->value;
 
             if ($chooses && $key instanceof Expr) {
                 $choices[] = [$call->getStartLine(), $key];
