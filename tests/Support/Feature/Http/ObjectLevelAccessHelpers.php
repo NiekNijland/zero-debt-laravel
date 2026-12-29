@@ -87,6 +87,6 @@ final class ObjectLevelAccessHelpers
 
     public static function method(RoutingRoute $route): string
     {
-        return array_values(array_diff($route->methods(), ['HEAD']))[0] ?? 'GET';
+        return array_first(array_diff($route->methods(), ['HEAD'])) ?? 'GET';
     }
 }

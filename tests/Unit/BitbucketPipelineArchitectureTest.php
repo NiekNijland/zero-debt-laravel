@@ -16,20 +16,20 @@ $step = '              ';
 $script = '                - ';
 $base = $script . "export CHECK_BASE=\"\$BITBUCKET_PR_DESTINATION_BRANCH\"\n";
 $wait = "for i in \$(seq 1 30); do (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null && break; sleep 2; done\n                  (echo > /dev/tcp/127.0.0.1/5432) 2> /dev/null";
-$digest = 'image: php:8.4-cli-bookworm@sha256:93a0fed307238c5645ccff9d4b87625bd5b96fdfa987e243dab531fd6140bac8';
+$digest = 'image: php:8.6-cli-bookworm@sha256:3afec3b5a1050347a82a9eeaafe48c707a1e877c4413f6d2867120e58b209df8';
 $sched = '            - ';
 $mutation = $script . "bash scripts/mutation.sh --changed\n";
 $mainTests = static fn (string $from, string $to): string => CiExamples::changeAfter(BitbucketPipelineExamples::pipeline(), "name: Checks repo on the main branch\n", $from, $to);
 
 dataset('Bitbucket pipelines that narrow a check or skip a run', [
-    'an image on a tag' => [fn (): string => CiExamples::change(BitbucketPipelineExamples::pipeline(), $digest, 'image: php:8.4'), 'the pipeline uses the image `php:8.4`, not pinned by digest'],
+    'an image on a tag' => [fn (): string => CiExamples::change(BitbucketPipelineExamples::pipeline(), $digest, 'image: php:8.6'), 'the pipeline uses the image `php:8.6`, not pinned by digest'],
     'no image' => [fn (): string => CiExamples::change(BitbucketPipelineExamples::pipeline(), $digest . "\n", ''), 'the pipeline sets no `image`'],
     'a shallow clone' => [fn (): string => CiExamples::change(BitbucketPipelineExamples::pipeline(), 'depth: full', 'depth: 50'), 'does not clone with `depth: full`'],
     'a service image that is not the production engine' => [fn (): string => CiExamples::change(BitbucketPipelineExamples::pipeline(), '      image: postgres:17', '      image: postgres:16'), 'the service `database` is not DATABASE_IMAGE `postgres:17`'],
     'a service without a password' => [fn (): string => CiExamples::change(BitbucketPipelineExamples::pipeline(), "        POSTGRES_PASSWORD: secret\n", ''), 'the service `database` sets no password variable of its engine'],
     'a step without a maximum time' => [fn (): string => BitbucketPipelineExamples::inStep('Checks gate', $step . "max-time: 30\n", ''), 'step `Checks gate` has no integer `max-time`'],
     'a maximum time that is the default of the host' => [fn (): string => BitbucketPipelineExamples::inStep('Smoke', 'max-time: 20', 'max-time: 360'), 'step `Smoke` asks for 360 minutes, above the 120 the guard allows'],
-    'a step image on a tag' => [fn (): string => BitbucketPipelineExamples::inStep('Checks gate', "max-time: 30\n", "max-time: 30\n" . $step . "image: php:8.4\n"), 'step `Checks gate` uses the image `php:8.4`, not pinned by digest'],
+    'a step image on a tag' => [fn (): string => BitbucketPipelineExamples::inStep('Checks gate', "max-time: 30\n", "max-time: 30\n" . $step . "image: php:8.6\n"), 'step `Checks gate` uses the image `php:8.6`, not pinned by digest'],
     'a manual step' => [fn (): string => BitbucketPipelineExamples::inStep('Checks gate', "max-time: 30\n", "max-time: 30\n" . $step . "trigger: manual\n"), 'step `Checks gate` is a manual trigger'],
     'a step with a condition' => [fn (): string => BitbucketPipelineExamples::inStep('Checks gate', "max-time: 30\n", "max-time: 30\n" . $step . "condition:\n" . $step . "  changesets:\n" . $step . "    includePaths: ['app/**']\n"), 'step `Checks gate` has a `condition`'],
     'a part that runs twice and one that does not run' => [fn (): string => CiExamples::change(BitbucketPipelineExamples::pipeline(), 'bash scripts/checks.sh --part static', 'bash scripts/checks.sh --part gate'), 'the steps of a pull request run part `static` 0 times'],

@@ -12,6 +12,7 @@ use Override;
 
 final class HandleInertiaRequests extends Middleware
 {
+    #[Override]
     protected $rootView = 'app';
 
     /**

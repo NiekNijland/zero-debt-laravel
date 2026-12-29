@@ -330,7 +330,7 @@ final readonly class HttpTimeoutGuard
         }
 
         $names = array_map(static fn (MethodCall|NullsafeMethodCall|StaticCall $link): string => $link->name instanceof Identifier ? $link->name->toLowerString() : '', $chain);
-        $first = $names === [] ? '' : $names[array_key_last($names)];
+        $first = $names === [] ? '' : array_last($names);
 
         if (($facade && (in_array($first, self::NO_REQUEST, true) || str_starts_with($first, 'assert'))) || array_intersect($names, $macros) !== []) {
             return false;
